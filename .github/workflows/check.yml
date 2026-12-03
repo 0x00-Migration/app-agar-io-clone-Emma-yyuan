@@ -13,7 +13,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  ACDEV_VERSION: 0.1.3
+  # acdev 0.1.3 from pkgs.dopame.ai no longer installs; the contest asks for 2.0.7.
+  ACDEV_VERSION: 2.0.7
 
 jobs:
   check:
@@ -26,12 +27,26 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - name: Install acdev
         run: |
-          curl -fsSL https://pkgs.dopame.ai/acdev/install.sh | sh -s -- --version "$ACDEV_VERSION" --no-modify-path
+          curl -fsSL https://dl.0x00.community/agentcomputer/acdev/install.sh | sh -s -- --version "$ACDEV_VERSION" --no-modify-path
           echo "$HOME/.acdev/bin" >> "$GITHUB_PATH"
-      - run: acdev --version
+      - name: Libraries the acde runtime links against
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 gstreamer1.0-plugins-base \
+            libxkbcommon0 libwayland-client0 libwayland-server0 libvulkan1 mesa-vulkan-drivers libasound2t64 libfontconfig1 \
+            libdbus-1-3 libpipewire-0.3-0t64 libspa-0.2-modules libgbm1 libegl1 libdrm2 libinput10 libseat1 libudev1 \
+            libpulse0 libxcb1 libx11-6 libxkbcommon-x11-0 libssl3t64 > /dev/null
+      - name: acdev version
+        run: |
+          ldd "$HOME/.acdev/current/libexec/acde" | grep 'not found' || echo "all libraries found"
+          "$HOME/.acdev/bin/acdev" --version 2>&1 || { echo "::error::acdev --version exited with $?"; exit 1; }
       - run: bun install --frozen-lockfile
       - run: acdev check --platform linux
       - run: acdev build
+      - name: List the package
+        run: |
+          find .acde -type f | sort
+          cat .acde/package.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-${{ github.sha }}
