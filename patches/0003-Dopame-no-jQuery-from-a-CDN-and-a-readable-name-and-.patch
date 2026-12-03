@@ -1,0 +1,100 @@
+From 1a883ad03f89bef5634b6864ba6ed47eff2db363 Mon Sep 17 00:00:00 2001
+From: Emma-yyuan <yyuantim@163.com>
+Date: Thu, 3 Dec 2026 15:37:12 +0800
+Subject: [PATCH 3/6] Dopame: no jQuery from a CDN, and a readable name and
+ role for every control
+
+---
+ src/client/index.html | 31 +++++++++++++++----------------
+ src/client/js/app.js  | 10 ++++++++--
+ 2 files changed, 23 insertions(+), 18 deletions(-)
+
+diff --git a/src/client/index.html b/src/client/index.html
+index 12915de..505197e 100644
+--- a/src/client/index.html
++++ b/src/client/index.html
+@@ -13,28 +13,28 @@
+ </head>
+ <body>
+     <div id="gameAreaWrapper">
+-        <div id="status"><span class="title">Leaderboard</span></div>
+-        <div class="chatbox" id="chatbox">
+-            <ul id="chatList" class="chat-list"></ul>
+-            <input id="chatInput" type="text" class="chat-input" placeholder="Chat here..." maxlength="35" />
++        <div id="status" role="status" aria-live="polite" aria-label="Leaderboard"><span class="title">Leaderboard</span></div>
++        <div class="chatbox" id="chatbox" role="region" aria-label="Chat">
++            <ul id="chatList" class="chat-list" role="log" aria-live="polite" aria-label="Chat messages"></ul>
++            <input id="chatInput" type="text" class="chat-input" placeholder="Chat here..." aria-label="Chat message" maxlength="35" />
+         </div>
+         <div id="mobile">
+-           <input type="image" id="split" class="split" src="img/split.png" alt="splitBtn">
+-           <input type="image" id="feed" class="feed" src="img/feed.png" alt="feedBtn">
++           <input type="image" id="split" class="split" src="img/split.png" alt="Split" aria-label="Split">
++           <input type="image" id="feed" class="feed" src="img/feed.png" alt="Feed" aria-label="Feed">
+         </div>
+-        <canvas tabindex="1" id="cvs"></canvas>
++        <canvas tabindex="1" id="cvs" role="img" aria-label="Game area"></canvas>
+     </div>
+     <div id="startMenuWrapper">
+-        <div id="startMenu">
++        <div id="startMenu" role="dialog" aria-label="Open Agar start menu">
+             <p>Open Agar</p>
+-            <input type="text" tabindex="0" autofocus placeholder="Enter your name here" id="playerNameInput" maxlength="25" />
+-            <b class="input-error">Nick must be alphanumeric characters only!</b>
++            <input type="text" tabindex="0" autofocus placeholder="Enter your name here" aria-label="Player name" id="playerNameInput" maxlength="25" />
++            <b class="input-error" role="alert">Nick must be alphanumeric characters only!</b>
+             <br />
+-            <a onclick="document.getElementById('spawn_cell').play();"><button id="startButton">Play</button></a>
+-            <button id="spectateButton">Spectate</button>
+-            <button id="settingsButton">Settings</button>
++            <button id="startButton" type="button">Play</button>
++            <button id="spectateButton" type="button">Spectate</button>
++            <button id="settingsButton" type="button" aria-expanded="false" aria-controls="settings">Settings</button>
+             <br />
+-            <div id="settings">
++            <div id="settings" role="group" aria-label="Settings">
+                 <h3>Settings</h3>
+                 <ul>
+                     <label><input id="visBord" type="checkbox">Show border</label>
+@@ -57,8 +57,7 @@
+             </div>
+         </div>
+     </div>
+-    <!-- JS -->
+-    <script src="//code.jquery.com/jquery-2.2.0.min.js"></script>
++    <!-- JS (Dopame OS: no jQuery from a CDN; app.js is self-contained) -->
+     <script src="js/app.js"></script>
+ </body>
+ </html>
+diff --git a/src/client/js/app.js b/src/client/js/app.js
+index 96b4266..15e5004 100644
+--- a/src/client/js/app.js
++++ b/src/client/js/app.js
+@@ -57,6 +57,9 @@ window.onload = function () {
+     };
+ 
+     btn.onclick = function () {
++        // Dopame OS: the sound was played by an <a onclick> wrapped around the button.
++        var spawnSound = document.getElementById('spawn_cell');
++        if (spawnSound && spawnSound.play) spawnSound.play().catch(function () {});
+ 
+         // Checks if the nick is valid.
+         if (validNick()) {
+@@ -138,12 +141,15 @@ roundFoodSetting.onchange = settings.toggleRoundFood;
+ var c = window.canvas.cv;
+ var graph = c.getContext('2d');
+ 
+-$("#feed").click(function () {
++// Dopame OS: plain DOM events instead of jQuery, which came from a CDN.
++document.getElementById('feed').addEventListener('click', function () {
++    if (!socket) return;
+     socket.emit('1');
+     window.canvas.reenviar = false;
+ });
+ 
+-$("#split").click(function () {
++document.getElementById('split').addEventListener('click', function () {
++    if (!socket) return;
+     socket.emit('2');
+     window.canvas.reenviar = false;
+ });

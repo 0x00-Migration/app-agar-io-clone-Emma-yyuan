@@ -1,0 +1,138 @@
+From 32ce2eb69c1f17edb965b18f05742183eeca3a06 Mon Sep 17 00:00:00 2001
+From: Emma-yyuan <yyuantim@163.com>
+Date: Thu, 3 Dec 2026 15:34:21 +0800
+Subject: [PATCH 1/6] Dopame: drop the sqlite3 chat and login logs (native
+ module Bun cannot load)
+
+---
+ src/server/repositories/chat-repository.js    | 20 ++----
+ src/server/repositories/logging-repository.js | 16 ++---
+ src/server/sql.js                             | 64 -------------------
+ 3 files changed, 11 insertions(+), 89 deletions(-)
+ delete mode 100644 src/server/sql.js
+
+diff --git a/src/server/repositories/chat-repository.js b/src/server/repositories/chat-repository.js
+index e59ed5a..b058c0d 100644
+--- a/src/server/repositories/chat-repository.js
++++ b/src/server/repositories/chat-repository.js
+@@ -1,18 +1,12 @@
+-const db = require("../sql.js");
++// Dopame OS: the upstream version wrote every chat message into SQLite through the
++// sqlite3 native module, which Bun cannot load. The log was write-only (nothing in
++// the game reads it back), so it now goes to the backend's own log instead.
++const config = require("../../../config");
+ 
+ const logChatMessage = async (username, message, ipAddress) => {
+-    const timestamp = new Date().getTime();
+-
+-    return new Promise((resolve) => {
+-        db.run(
+-            "INSERT INTO chat_messages (username, message, ip_address, timestamp) VALUES (?, ?, ?, ?)",
+-            [username, message, ipAddress, timestamp],
+-            (err) => {
+-                if (err) console.error(err);
+-                resolve();
+-            }
+-        );
+-    });
++    if (config.logChat === 1) {
++        console.log(`[CHAT LOG] ${new Date().toISOString()} ${username}: ${message}`);
++    }
+ };
+ 
+ module.exports = {
+diff --git a/src/server/repositories/logging-repository.js b/src/server/repositories/logging-repository.js
+index fbddd07..e481feb 100644
+--- a/src/server/repositories/logging-repository.js
++++ b/src/server/repositories/logging-repository.js
+@@ -1,16 +1,8 @@
+-const db = require("../sql.js");
+-
++// Dopame OS: failed admin logins were written into SQLite through the sqlite3
++// native module, which Bun cannot load. Nothing reads them back, so they go to the
++// backend's own log instead.
+ const logFailedLoginAttempt = async (username, ipAddress) => {
+-    return new Promise((resolve) => {
+-        db.run(
+-            "INSERT INTO failed_login_attempts (username, ip_address) VALUES (?, ?)",
+-            [username, ipAddress],
+-            (err) => {
+-                if (err) console.error(err);
+-                resolve();
+-            }
+-        );
+-    });
++    console.log(`[ADMIN] ${new Date().toISOString()} failed login attempt by ${username}`);
+ };
+ 
+ module.exports = {
+diff --git a/src/server/sql.js b/src/server/sql.js
+deleted file mode 100644
+index aab8b35..0000000
+--- a/src/server/sql.js
++++ /dev/null
+@@ -1,64 +0,0 @@
+-const sqlite3 = require('sqlite3').verbose();
+-const path = require('path');
+-const fs = require('fs');
+-const config = require('../../config');
+-
+-const sqlInfo = config.sqlinfo;
+-const dbPath = path.join(__dirname, 'db', sqlInfo.fileName);
+-
+-// Ensure the database folder exists
+-const dbFolder = path.dirname(dbPath);
+-if (!fs.existsSync(dbFolder)) {
+-  fs.mkdirSync(dbFolder, { recursive: true });
+-  console.log(`Created the database folder: ${dbFolder}`);
+-}
+-
+-// Create the database connection
+-const db = new sqlite3.Database(dbPath, sqlite3.OPEN_READWRITE | sqlite3.OPEN_CREATE, (err) => {
+-  if (err) {
+-    console.error(err);
+-  } else {
+-    console.log('Connected to the SQLite database.');
+-
+-    // Perform any necessary table creations
+-    db.serialize(() => {
+-      db.run(`CREATE TABLE IF NOT EXISTS failed_login_attempts (
+-        username TEXT,
+-        ip_address TEXT
+-      )`, (err) => {
+-        if (err) {
+-          console.error(err);
+-        }
+-        else {
+-          console.log("Created failed_login_attempts table");
+-        }
+-      });
+-
+-      db.run(`CREATE TABLE IF NOT EXISTS chat_messages (
+-        username TEXT,
+-        message TEXT,
+-        ip_address TEXT,
+-        timestamp INTEGER
+-      )`, (err) => {
+-        if (err) {
+-          console.error(err);
+-        }
+-        else {
+-          console.log("Created chat_messages table");
+-        }
+-      });
+-    });
+-  }
+-});
+-
+-process.on('beforeExit', () => {
+-  db.close((err) => {
+-    if (err) {
+-      console.error('Error closing the database connection. ', err);
+-    } else {
+-      console.log('Closed the database connection.');
+-    }
+-  });
+-});
+-
+-module.exports = db;

@@ -1,0 +1,236 @@
+From 46701218e62dad5853fda13c1a196a6abdb4aea1 Mon Sep 17 00:00:00 2001
+From: Emma-yyuan <yyuantim@163.com>
+Date: Thu, 3 Dec 2026 15:38:27 +0800
+Subject: [PATCH 4/6] Dopame: settings checkboxes work and are kept across
+ restarts, with the last player name
+
+---
+ src/client/js/app.js         | 18 +++----
+ src/client/js/chat-client.js | 16 +++++--
+ src/client/js/render.js      | 14 ++++++
+ src/client/js/settings.js    | 93 ++++++++++++++++++++++++++++++++++++
+ 4 files changed, 125 insertions(+), 16 deletions(-)
+ create mode 100644 src/client/js/settings.js
+
+diff --git a/src/client/js/app.js b/src/client/js/app.js
+index 15e5004..07fb6b3 100644
+--- a/src/client/js/app.js
++++ b/src/client/js/app.js
+@@ -3,6 +3,7 @@ var render = require('./render');
+ var ChatClient = require('./chat-client');
+ var Canvas = require('./canvas');
+ var global = require('./global');
++var gameSettings = require('./settings');
+ 
+ var playerNameInput = document.getElementById('playerNameInput');
+ var socket;
+@@ -20,6 +21,7 @@ if (/Android|webOS|iPhone|iPad|iPod|BlackBerry/i.test(navigator.userAgent)) {
+ function startGame(type) {
+     global.playerName = playerNameInput.value.replace(/(<([^>]+)>)/ig, '').substring(0, 25);
+     global.playerType = type;
++    if (type === 'player') gameSettings.rememberName(global.playerName);
+ 
+     global.screen.width = window.innerWidth;
+     global.screen.height = window.innerHeight;
+@@ -76,8 +78,10 @@ window.onload = function () {
+     settingsMenu.onclick = function () {
+         if (settings.style.maxHeight == '300px') {
+             settings.style.maxHeight = '0px';
++            settingsMenu.setAttribute('aria-expanded', 'false');
+         } else {
+             settings.style.maxHeight = '300px';
++            settingsMenu.setAttribute('aria-expanded', 'true');
+         }
+     };
+ 
+@@ -126,17 +130,9 @@ global.target = target;
+ window.canvas = new Canvas();
+ window.chat = new ChatClient();
+ 
+-var visibleBorderSetting = document.getElementById('visBord');
+-visibleBorderSetting.onchange = settings.toggleBorder;
+-
+-var showMassSetting = document.getElementById('showMass');
+-showMassSetting.onchange = settings.toggleMass;
+-
+-var continuitySetting = document.getElementById('continuity');
+-continuitySetting.onchange = settings.toggleContinuity;
+-
+-var roundFoodSetting = document.getElementById('roundFood');
+-roundFoodSetting.onchange = settings.toggleRoundFood;
++// Dopame OS: the settings checkboxes work and are kept across restarts (see settings.js).
++gameSettings.init();
++if (!playerNameInput.value) playerNameInput.value = gameSettings.lastName();
+ 
+ var c = window.canvas.cv;
+ var graph = c.getContext('2d');
+diff --git a/src/client/js/chat-client.js b/src/client/js/chat-client.js
+index db0789d..2b3ffda 100644
+--- a/src/client/js/chat-client.js
++++ b/src/client/js/chat-client.js
+@@ -30,23 +30,23 @@ class ChatClient {
+         });
+ 
+         this.registerCommand('dark', 'Toggle dark mode.', function () {
+-            self.toggleDarkMode();
++            self.toggleDarkMode(); self.settingsChanged();
+         });
+ 
+         this.registerCommand('border', 'Toggle visibility of border.', function () {
+-            self.toggleBorder();
++            self.toggleBorder(); self.settingsChanged();
+         });
+ 
+         this.registerCommand('mass', 'Toggle visibility of mass.', function () {
+-            self.toggleMass();
++            self.toggleMass(); self.settingsChanged();
+         });
+ 
+         this.registerCommand('continuity', 'Toggle continuity.', function () {
+-            self.toggleContinuity();
++            self.toggleContinuity(); self.settingsChanged();
+         });
+ 
+         this.registerCommand('roundfood', 'Toggle food drawing.', function (args) {
+-            self.toggleRoundFood(args);
++            self.toggleRoundFood(args); self.settingsChanged();
+         });
+ 
+         this.registerCommand('help', 'Information about the chat commands.', function () {
+@@ -63,6 +63,12 @@ class ChatClient {
+         global.chatClient = this;
+     }
+ 
++    // Dopame OS: tell settings.js that a chat command changed a setting, so the
++    // checkbox follows and the change is saved.
++    settingsChanged() {
++        if (global.onSettingsChanged) global.onSettingsChanged();
++    }
++
+     // Chat box implementation for the users.
+     addChatLine(name, message, me) {
+         if (this.mobile) {
+diff --git a/src/client/js/render.js b/src/client/js/render.js
+index 77afcbe..dd22b0a 100644
+--- a/src/client/js/render.js
++++ b/src/client/js/render.js
+@@ -12,6 +12,20 @@ const drawFood = (position, food, graph) => {
+     graph.fillStyle = 'hsl(' + food.hue + ', 100%, 50%)';
+     graph.strokeStyle = 'hsl(' + food.hue + ', 100%, 45%)';
+     graph.lineWidth = 0;
++    // Dopame OS: the "Rounded food" setting (and -roundfood) set global.foodSides,
++    // which upstream never read; fewer than 10 sides draws food as a polygon.
++    const sides = require('./global').foodSides;
++    if (sides && sides < 10) {
++        graph.beginPath();
++        for (let i = 0; i < sides; i++) {
++            const theta = (FULL_ANGLE * i) / sides;
++            graph.lineTo(position.x + food.radius * Math.cos(theta), position.y + food.radius * Math.sin(theta));
++        }
++        graph.closePath();
++        graph.fill();
++        graph.stroke();
++        return;
++    }
+     drawRoundObject(position, food.radius, graph);
+ };
+ 
+diff --git a/src/client/js/settings.js b/src/client/js/settings.js
+new file mode 100644
+index 0000000..c4f866f
+--- /dev/null
++++ b/src/client/js/settings.js
+@@ -0,0 +1,93 @@
++// Dopame OS: the settings in the start menu are kept across restarts.
++//
++// Upstream wired the checkboxes to `settings.toggleBorder` and friends, but
++// `settings` there is the <div id="settings"> element, so the checkboxes did
++// nothing, and nothing was saved. This module applies each checkbox to the game
++// state, saves the settings and the last player name in localStorage, and keeps
++// the checkboxes in step with the chat commands (-border, -mass, -dark, ...).
++var global = require('./global');
++
++var SETTINGS_KEY = 'agar.settings';
++var NAME_KEY = 'agar.playerName';
++var LIGHT = '#f2fbff', DARK = '#181818';
++var LINE_LIGHT = '#000000', LINE_DARK = '#ffffff';
++var IDS = ['visBord', 'showMass', 'continuity', 'roundFood', 'darkMode'];
++var DEFAULTS = { visBord: false, showMass: false, continuity: false, roundFood: true, darkMode: false };
++
++function read() {
++    try {
++        var stored = JSON.parse(window.localStorage.getItem(SETTINGS_KEY));
++        return Object.assign({}, DEFAULTS, stored && typeof stored === 'object' ? stored : {});
++    } catch (e) {
++        return Object.assign({}, DEFAULTS);
++    }
++}
++
++function save(values) {
++    try {
++        window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(values));
++    } catch (e) { /* storage full or unavailable: keep playing */ }
++}
++
++function apply(values) {
++    global.borderDraw = !!values.visBord;
++    global.toggleMassState = values.showMass ? 1 : 0;
++    global.continuity = !!values.continuity;
++    global.foodSides = values.roundFood ? 10 : 5;
++    global.backgroundColor = values.darkMode ? DARK : LIGHT;
++    global.lineColor = values.darkMode ? LINE_DARK : LINE_LIGHT;
++}
++
++function fromGame() {
++    return {
++        visBord: !!global.borderDraw,
++        showMass: global.toggleMassState === 1,
++        continuity: !!global.continuity,
++        roundFood: !(global.foodSides < 10),
++        darkMode: global.backgroundColor === DARK,
++    };
++}
++
++function showOnCheckboxes(values) {
++    IDS.forEach(function (id) {
++        var box = document.getElementById(id);
++        if (box) box.checked = !!values[id];
++    });
++}
++
++function init() {
++    var values = read();
++    apply(values);
++    showOnCheckboxes(values);
++    IDS.forEach(function (id) {
++        var box = document.getElementById(id);
++        if (!box) return;
++        box.onchange = function () {
++            values[id] = box.checked;
++            apply(values);
++            save(values);
++        };
++    });
++    // The chat commands change the game state directly; follow them here.
++    global.onSettingsChanged = function () {
++        values = fromGame();
++        showOnCheckboxes(values);
++        save(values);
++    };
++}
++
++function rememberName(name) {
++    try {
++        window.localStorage.setItem(NAME_KEY, name);
++    } catch (e) { /* ignore */ }
++}
++
++function lastName() {
++    try {
++        return window.localStorage.getItem(NAME_KEY) || '';
++    } catch (e) {
++        return '';
++    }
++}
++
++module.exports = { init: init, rememberName: rememberName, lastName: lastName };
