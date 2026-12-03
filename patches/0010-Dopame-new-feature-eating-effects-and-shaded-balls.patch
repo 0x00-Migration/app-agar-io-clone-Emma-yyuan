@@ -1,0 +1,1426 @@
+From: Emma-yyuan <yyuantim@163.com>
+Subject: [PATCH] Dopame (new feature): eating effects (crumbs, +N, squash, pop) and shaded ball-like cells, food and viruses
+
+---
+diff --git a/src/client/js/app.js b/src/client/js/app.js
+index 4092677..638baf4 100644
+--- a/src/client/js/app.js
++++ b/src/client/js/app.js
+@@ -1,401 +1,408 @@
+-var io = require('socket.io-client');
+-var render = require('./render');
+-var ChatClient = require('./chat-client');
+-var Canvas = require('./canvas');
+-var global = require('./global');
+-var gameSettings = require('./settings');
+-var features = require('./features');
+-
+-var playerNameInput = document.getElementById('playerNameInput');
+-var socket;
+-
+-var debug = function (args) {
+-    if (console && console.log) {
+-        console.log(args);
+-    }
+-};
+-
+-if (/Android|webOS|iPhone|iPad|iPod|BlackBerry/i.test(navigator.userAgent)) {
+-    global.mobile = true;
+-}
+-
+-function startGame(type) {
+-    global.playerName = playerNameInput.value.replace(/(<([^>]+)>)/ig, '').substring(0, 25);
+-    global.playerType = type;
+-    if (type === 'player') gameSettings.rememberName(global.playerName);
+-
+-    global.screen.width = window.innerWidth;
+-    global.screen.height = window.innerHeight;
+-
+-    document.getElementById('startMenuWrapper').style.maxHeight = '0px';
+-    document.getElementById('gameAreaWrapper').style.opacity = 1;
+-    if (!socket) {
+-        socket = io({ query: "type=" + type });
+-        setupSocket(socket);
+-    }
+-    if (!global.animLoopHandle)
+-        animloop();
+-    socket.emit('respawn');
+-    features.gameStarted();
+-    features.sendBots(socket);
+-    window.chat.socket = socket;
+-    window.chat.registerFunctions();
+-    window.canvas.socket = socket;
+-    global.socket = socket;
+-}
+-
+-// Checks if the nick chosen contains valid alphanumeric characters (and underscores).
+-function validNick() {
+-    var regex = /^\w*$/;
+-    debug('Regex Test', regex.exec(playerNameInput.value));
+-    return regex.exec(playerNameInput.value) !== null;
+-}
+-
+-window.onload = function () {
+-
+-    var btn = document.getElementById('startButton'),
+-        btnS = document.getElementById('spectateButton'),
+-        nickErrorText = document.querySelector('#startMenu .input-error');
+-
+-    btnS.onclick = function () {
+-        startGame('spectator');
+-    };
+-
+-    btn.onclick = function () {
+-        // Dopame OS: the sound was played by an <a onclick> wrapped around the button.
+-        var spawnSound = document.getElementById('spawn_cell');
+-        if (spawnSound && spawnSound.play) spawnSound.play().catch(function () {});
+-
+-        // Checks if the nick is valid.
+-        if (validNick()) {
+-            nickErrorText.style.opacity = 0;
+-            startGame('player');
+-        } else {
+-            nickErrorText.style.opacity = 1;
+-        }
+-    };
+-
+-    var settingsMenu = document.getElementById('settingsButton');
+-    var settings = document.getElementById('settings');
+-
+-    settingsMenu.onclick = function () {
+-        if (settings.style.maxHeight == '300px') {
+-            settings.style.maxHeight = '0px';
+-            settingsMenu.setAttribute('aria-expanded', 'false');
+-        } else {
+-            settings.style.maxHeight = '300px';
+-            settingsMenu.setAttribute('aria-expanded', 'true');
+-        }
+-    };
+-
+-    playerNameInput.addEventListener('keypress', function (e) {
+-        var key = e.which || e.keyCode;
+-
+-        if (key === global.KEY_ENTER) {
+-            if (validNick()) {
+-                nickErrorText.style.opacity = 0;
+-                startGame('player');
+-            } else {
+-                nickErrorText.style.opacity = 1;
+-            }
+-        }
+-    });
+-};
+-
+-// TODO: Break out into GameControls.
+-
+-var playerConfig = {
+-    border: 6,
+-    textColor: '#FFFFFF',
+-    textBorder: '#000000',
+-    textBorderSize: 3,
+-    defaultSize: 30
+-};
+-
+-var player = {
+-    id: -1,
+-    x: global.screen.width / 2,
+-    y: global.screen.height / 2,
+-    screenWidth: global.screen.width,
+-    screenHeight: global.screen.height,
+-    target: { x: global.screen.width / 2, y: global.screen.height / 2 }
+-};
+-global.player = player;
+-
+-var foods = [];
+-var viruses = [];
+-var fireFood = [];
+-var users = [];
+-var leaderboard = [];
+-var target = { x: player.x, y: player.y };
+-global.target = target;
+-
+-window.canvas = new Canvas();
+-window.chat = new ChatClient();
+-features.init();
+-
+-// Dopame OS: the settings checkboxes work and are kept across restarts (see settings.js).
+-gameSettings.init();
+-if (!playerNameInput.value) playerNameInput.value = gameSettings.lastName();
+-
+-var c = window.canvas.cv;
+-var graph = c.getContext('2d');
+-
+-// Dopame OS: plain DOM events instead of jQuery, which came from a CDN.
+-document.getElementById('feed').addEventListener('click', function () {
+-    if (!socket) return;
+-    socket.emit('1');
+-    window.canvas.reenviar = false;
+-});
+-
+-document.getElementById('split').addEventListener('click', function () {
+-    if (!socket) return;
+-    socket.emit('2');
+-    window.canvas.reenviar = false;
+-});
+-
+-function handleDisconnect() {
+-    socket.close();
+-    if (!global.kicked) { // We have a more specific error message 
+-        render.drawErrorMessage('Disconnected!', graph, global.screen);
+-    }
+-}
+-
+-// socket stuff.
+-function setupSocket(socket) {
+-    // Handle ping.
+-    socket.on('pongcheck', function () {
+-        var latency = Date.now() - global.startPingTime;
+-        debug('Latency: ' + latency + 'ms');
+-        window.chat.addSystemLine('Ping: ' + latency + 'ms');
+-    });
+-
+-    // Handle error.
+-    socket.on('connect_error', handleDisconnect);
+-    socket.on('disconnect', handleDisconnect);
+-
+-    // Handle connection.
+-    socket.on('welcome', function (playerSettings, gameSizes) {
+-        player = playerSettings;
+-        player.name = global.playerName;
+-        player.screenWidth = global.screen.width;
+-        player.screenHeight = global.screen.height;
+-        player.target = window.canvas.target;
+-        global.player = player;
+-        window.chat.player = player;
+-        socket.emit('gotit', player);
+-        global.gameStart = true;
+-        window.chat.addSystemLine('Connected to the game!');
+-        window.chat.addSystemLine('Type <b>-help</b> for a list of commands.');
+-        if (global.mobile) {
+-            document.getElementById('gameAreaWrapper').removeChild(document.getElementById('chatbox'));
+-        }
+-        c.focus();
+-        global.game.width = gameSizes.width;
+-        global.game.height = gameSizes.height;
+-        resize();
+-    });
+-
+-    socket.on('playerDied', (data) => {
+-        const player = isUnnamedCell(data.playerEatenName) ? 'An unnamed cell' : data.playerEatenName;
+-        //const killer = isUnnamedCell(data.playerWhoAtePlayerName) ? 'An unnamed cell' : data.playerWhoAtePlayerName;
+-
+-        //window.chat.addSystemLine('{GAME} - <b>' + (player) + '</b> was eaten by <b>' + (killer) + '</b>');
+-        window.chat.addSystemLine('{GAME} - <b>' + (player) + '</b> was eaten');
+-    });
+-
+-    socket.on('playerDisconnect', (data) => {
+-        window.chat.addSystemLine('{GAME} - <b>' + (isUnnamedCell(data.name) ? 'An unnamed cell' : data.name) + '</b> disconnected.');
+-    });
+-
+-    socket.on('playerJoin', (data) => {
+-        window.chat.addSystemLine('{GAME} - <b>' + (isUnnamedCell(data.name) ? 'An unnamed cell' : data.name) + '</b> joined.');
+-    });
+-
+-    socket.on('leaderboard', (data) => {
+-        leaderboard = data.leaderboard;
+-        var status = '<span class="title">Leaderboard</span>';
+-        for (var i = 0; i < leaderboard.length; i++) {
+-            status += '<br />';
+-            if (leaderboard[i].id == player.id) {
+-                if (leaderboard[i].name.length !== 0)
+-                    status += '<span class="me">' + (i + 1) + '. ' + leaderboard[i].name + "</span>";
+-                else
+-                    status += '<span class="me">' + (i + 1) + ". An unnamed cell</span>";
+-            } else {
+-                if (leaderboard[i].name.length !== 0)
+-                    status += (i + 1) + '. ' + leaderboard[i].name;
+-                else
+-                    status += (i + 1) + '. An unnamed cell';
+-            }
+-        }
+-        //status += '<br />Players: ' + data.players;
+-        document.getElementById('status').innerHTML = status;
+-    });
+-
+-    socket.on('botsCount', features.botsChanged);
+-
+-    socket.on('serverMSG', function (data) {
+-        window.chat.addSystemLine(data);
+-    });
+-
+-    // Chat.
+-    socket.on('serverSendPlayerChat', function (data) {
+-        window.chat.addChatLine(data.sender, data.message, false);
+-    });
+-
+-    // Handle movement.
+-    socket.on('serverTellPlayerMove', function (playerData, userData, foodsList, massList, virusList) {
+-        if (global.playerType == 'player') {
+-            player.x = playerData.x;
+-            player.y = playerData.y;
+-            player.hue = playerData.hue;
+-            player.massTotal = playerData.massTotal;
+-            player.cells = playerData.cells;
+-            features.massChanged(playerData.massTotal);
+-        }
+-        users = userData;
+-        foods = foodsList;
+-        viruses = virusList;
+-        fireFood = massList;
+-    });
+-
+-    // Death.
+-    socket.on('RIP', function () {
+-        features.gameEnded();
+-        global.gameStart = false;
+-        render.drawErrorMessage('You died!', graph, global.screen);
+-        window.setTimeout(() => {
+-            document.getElementById('gameAreaWrapper').style.opacity = 0;
+-            document.getElementById('startMenuWrapper').style.maxHeight = '1000px';
+-            if (global.animLoopHandle) {
+-                window.cancelAnimationFrame(global.animLoopHandle);
+-                global.animLoopHandle = undefined;
+-            }
+-        }, 2500);
+-    });
+-
+-    socket.on('kick', function (reason) {
+-        global.gameStart = false;
+-        global.kicked = true;
+-        if (reason !== '') {
+-            render.drawErrorMessage('You were kicked for: ' + reason, graph, global.screen);
+-        }
+-        else {
+-            render.drawErrorMessage('You were kicked!', graph, global.screen);
+-        }
+-        socket.close();
+-    });
+-}
+-
+-const isUnnamedCell = (name) => name.length < 1;
+-
+-const getPosition = (entity, player, screen) => {
+-    return {
+-        x: entity.x - player.x + screen.width / 2,
+-        y: entity.y - player.y + screen.height / 2
+-    }
+-}
+-
+-window.requestAnimFrame = (function () {
+-    return window.requestAnimationFrame ||
+-        window.webkitRequestAnimationFrame ||
+-        window.mozRequestAnimationFrame ||
+-        window.msRequestAnimationFrame ||
+-        function (callback) {
+-            window.setTimeout(callback, 1000 / 60);
+-        };
+-})();
+-
+-window.cancelAnimFrame = (function (handle) {
+-    return window.cancelAnimationFrame ||
+-        window.mozCancelAnimationFrame;
+-})();
+-
+-function animloop() {
+-    global.animLoopHandle = window.requestAnimFrame(animloop);
+-    gameLoop();
+-}
+-
+-// Dopame OS: the heartbeat used to ride only on animation frames, which stop in a
+-// window that is hidden or behind another one; after 5 s the server kicked the
+-// player, so two windows could not stay in the same game. Send it on a timer too.
+-setInterval(function () {
+-    if (global.gameStart && socket && global.playerType === 'player') {
+-        socket.emit('0', window.canvas.target);
+-    }
+-}, 1000);
+-
+-function gameLoop() {
+-    if (global.gameStart) {
+-        graph.fillStyle = global.backgroundColor;
+-        graph.fillRect(0, 0, global.screen.width, global.screen.height);
+-
+-        render.drawGrid(global, player, global.screen, graph);
+-        foods.forEach(food => {
+-            let position = getPosition(food, player, global.screen);
+-            render.drawFood(position, food, graph);
+-        });
+-        fireFood.forEach(fireFood => {
+-            let position = getPosition(fireFood, player, global.screen);
+-            render.drawFireFood(position, fireFood, playerConfig, graph);
+-        });
+-        viruses.forEach(virus => {
+-            let position = getPosition(virus, player, global.screen);
+-            render.drawVirus(position, virus, graph);
+-        });
+-
+-
+-        let borders = { // Position of the borders on the screen
+-            left: global.screen.width / 2 - player.x,
+-            right: global.screen.width / 2 + global.game.width - player.x,
+-            top: global.screen.height / 2 - player.y,
+-            bottom: global.screen.height / 2 + global.game.height - player.y
+-        }
+-        render.drawOutside(borders, global.screen, graph);
+-        if (global.borderDraw) {
+-            render.drawBorder(borders, graph);
+-        }
+-
+-        var cellsToDraw = [];
+-        for (var i = 0; i < users.length; i++) {
+-            let color = 'hsl(' + users[i].hue + ', 100%, 50%)';
+-            let borderColor = 'hsl(' + users[i].hue + ', 100%, 45%)';
+-            for (var j = 0; j < users[i].cells.length; j++) {
+-                cellsToDraw.push({
+-                    color: color,
+-                    borderColor: borderColor,
+-                    mass: users[i].cells[j].mass,
+-                    name: users[i].name,
+-                    radius: users[i].cells[j].radius,
+-                    x: users[i].cells[j].x - player.x + global.screen.width / 2,
+-                    y: users[i].cells[j].y - player.y + global.screen.height / 2
+-                });
+-            }
+-        }
+-        cellsToDraw.sort(function (obj1, obj2) {
+-            return obj1.mass - obj2.mass;
+-        });
+-        render.drawCells(cellsToDraw, playerConfig, global.toggleMassState, borders, graph);
+-
+-        socket.emit('0', window.canvas.target); // playerSendTarget "Heartbeat".
+-        features.drawMinimap(player, users);
+-        features.updateStatus(player);
+-    }
+-}
+-
+-window.addEventListener('resize', resize);
+-
+-function resize() {
+-    if (!socket) return;
+-
+-    player.screenWidth = c.width = global.screen.width = global.playerType == 'player' ? window.innerWidth : global.game.width;
+-    player.screenHeight = c.height = global.screen.height = global.playerType == 'player' ? window.innerHeight : global.game.height;
+-
+-    if (global.playerType == 'spectator') {
+-        player.x = global.game.width / 2;
+-        player.y = global.game.height / 2;
+-    }
+-
+-    socket.emit('windowResized', { screenWidth: global.screen.width, screenHeight: global.screen.height });
+-}
++var io = require('socket.io-client');
++var render = require('./render');
++var ChatClient = require('./chat-client');
++var Canvas = require('./canvas');
++var global = require('./global');
++var gameSettings = require('./settings');
++var features = require('./features');
++var effects = require('./effects');
++
++var playerNameInput = document.getElementById('playerNameInput');
++var socket;
++
++var debug = function (args) {
++    if (console && console.log) {
++        console.log(args);
++    }
++};
++
++if (/Android|webOS|iPhone|iPad|iPod|BlackBerry/i.test(navigator.userAgent)) {
++    global.mobile = true;
++}
++
++function startGame(type) {
++    global.playerName = playerNameInput.value.replace(/(<([^>]+)>)/ig, '').substring(0, 25);
++    global.playerType = type;
++    if (type === 'player') gameSettings.rememberName(global.playerName);
++
++    global.screen.width = window.innerWidth;
++    global.screen.height = window.innerHeight;
++
++    document.getElementById('startMenuWrapper').style.maxHeight = '0px';
++    document.getElementById('gameAreaWrapper').style.opacity = 1;
++    if (!socket) {
++        socket = io({ query: "type=" + type });
++        setupSocket(socket);
++    }
++    if (!global.animLoopHandle)
++        animloop();
++    socket.emit('respawn');
++    features.gameStarted();
++    effects.reset();
++    features.sendBots(socket);
++    window.chat.socket = socket;
++    window.chat.registerFunctions();
++    window.canvas.socket = socket;
++    global.socket = socket;
++}
++
++// Checks if the nick chosen contains valid alphanumeric characters (and underscores).
++function validNick() {
++    var regex = /^\w*$/;
++    debug('Regex Test', regex.exec(playerNameInput.value));
++    return regex.exec(playerNameInput.value) !== null;
++}
++
++window.onload = function () {
++
++    var btn = document.getElementById('startButton'),
++        btnS = document.getElementById('spectateButton'),
++        nickErrorText = document.querySelector('#startMenu .input-error');
++
++    btnS.onclick = function () {
++        startGame('spectator');
++    };
++
++    btn.onclick = function () {
++        // Dopame OS: the sound was played by an <a onclick> wrapped around the button.
++        var spawnSound = document.getElementById('spawn_cell');
++        if (spawnSound && spawnSound.play) spawnSound.play().catch(function () {});
++
++        // Checks if the nick is valid.
++        if (validNick()) {
++            nickErrorText.style.opacity = 0;
++            startGame('player');
++        } else {
++            nickErrorText.style.opacity = 1;
++        }
++    };
++
++    var settingsMenu = document.getElementById('settingsButton');
++    var settings = document.getElementById('settings');
++
++    settingsMenu.onclick = function () {
++        if (settings.style.maxHeight == '300px') {
++            settings.style.maxHeight = '0px';
++            settingsMenu.setAttribute('aria-expanded', 'false');
++        } else {
++            settings.style.maxHeight = '300px';
++            settingsMenu.setAttribute('aria-expanded', 'true');
++        }
++    };
++
++    playerNameInput.addEventListener('keypress', function (e) {
++        var key = e.which || e.keyCode;
++
++        if (key === global.KEY_ENTER) {
++            if (validNick()) {
++                nickErrorText.style.opacity = 0;
++                startGame('player');
++            } else {
++                nickErrorText.style.opacity = 1;
++            }
++        }
++    });
++};
++
++// TODO: Break out into GameControls.
++
++var playerConfig = {
++    border: 6,
++    textColor: '#FFFFFF',
++    textBorder: '#000000',
++    textBorderSize: 3,
++    defaultSize: 30
++};
++
++var player = {
++    id: -1,
++    x: global.screen.width / 2,
++    y: global.screen.height / 2,
++    screenWidth: global.screen.width,
++    screenHeight: global.screen.height,
++    target: { x: global.screen.width / 2, y: global.screen.height / 2 }
++};
++global.player = player;
++
++var foods = [];
++var viruses = [];
++var fireFood = [];
++var users = [];
++var leaderboard = [];
++var target = { x: player.x, y: player.y };
++global.target = target;
++
++window.canvas = new Canvas();
++window.chat = new ChatClient();
++features.init();
++
++// Dopame OS: the settings checkboxes work and are kept across restarts (see settings.js).
++gameSettings.init();
++if (!playerNameInput.value) playerNameInput.value = gameSettings.lastName();
++
++var c = window.canvas.cv;
++var graph = c.getContext('2d');
++
++// Dopame OS: plain DOM events instead of jQuery, which came from a CDN.
++document.getElementById('feed').addEventListener('click', function () {
++    if (!socket) return;
++    socket.emit('1');
++    window.canvas.reenviar = false;
++});
++
++document.getElementById('split').addEventListener('click', function () {
++    if (!socket) return;
++    socket.emit('2');
++    window.canvas.reenviar = false;
++});
++
++function handleDisconnect() {
++    socket.close();
++    if (!global.kicked) { // We have a more specific error message 
++        render.drawErrorMessage('Disconnected!', graph, global.screen);
++    }
++}
++
++// socket stuff.
++function setupSocket(socket) {
++    // Handle ping.
++    socket.on('pongcheck', function () {
++        var latency = Date.now() - global.startPingTime;
++        debug('Latency: ' + latency + 'ms');
++        window.chat.addSystemLine('Ping: ' + latency + 'ms');
++    });
++
++    // Handle error.
++    socket.on('connect_error', handleDisconnect);
++    socket.on('disconnect', handleDisconnect);
++
++    // Handle connection.
++    socket.on('welcome', function (playerSettings, gameSizes) {
++        player = playerSettings;
++        player.name = global.playerName;
++        player.screenWidth = global.screen.width;
++        player.screenHeight = global.screen.height;
++        player.target = window.canvas.target;
++        global.player = player;
++        window.chat.player = player;
++        socket.emit('gotit', player);
++        global.gameStart = true;
++        window.chat.addSystemLine('Connected to the game!');
++        window.chat.addSystemLine('Type <b>-help</b> for a list of commands.');
++        if (global.mobile) {
++            document.getElementById('gameAreaWrapper').removeChild(document.getElementById('chatbox'));
++        }
++        c.focus();
++        global.game.width = gameSizes.width;
++        global.game.height = gameSizes.height;
++        resize();
++    });
++
++    socket.on('playerDied', (data) => {
++        const player = isUnnamedCell(data.playerEatenName) ? 'An unnamed cell' : data.playerEatenName;
++        //const killer = isUnnamedCell(data.playerWhoAtePlayerName) ? 'An unnamed cell' : data.playerWhoAtePlayerName;
++
++        //window.chat.addSystemLine('{GAME} - <b>' + (player) + '</b> was eaten by <b>' + (killer) + '</b>');
++        window.chat.addSystemLine('{GAME} - <b>' + (player) + '</b> was eaten');
++    });
++
++    socket.on('playerDisconnect', (data) => {
++        window.chat.addSystemLine('{GAME} - <b>' + (isUnnamedCell(data.name) ? 'An unnamed cell' : data.name) + '</b> disconnected.');
++    });
++
++    socket.on('playerJoin', (data) => {
++        window.chat.addSystemLine('{GAME} - <b>' + (isUnnamedCell(data.name) ? 'An unnamed cell' : data.name) + '</b> joined.');
++    });
++
++    socket.on('leaderboard', (data) => {
++        leaderboard = data.leaderboard;
++        var status = '<span class="title">Leaderboard</span>';
++        for (var i = 0; i < leaderboard.length; i++) {
++            status += '<br />';
++            if (leaderboard[i].id == player.id) {
++                if (leaderboard[i].name.length !== 0)
++                    status += '<span class="me">' + (i + 1) + '. ' + leaderboard[i].name + "</span>";
++                else
++                    status += '<span class="me">' + (i + 1) + ". An unnamed cell</span>";
++            } else {
++                if (leaderboard[i].name.length !== 0)
++                    status += (i + 1) + '. ' + leaderboard[i].name;
++                else
++                    status += (i + 1) + '. An unnamed cell';
++            }
++        }
++        //status += '<br />Players: ' + data.players;
++        document.getElementById('status').innerHTML = status;
++    });
++
++    socket.on('botsCount', features.botsChanged);
++
++    socket.on('serverMSG', function (data) {
++        window.chat.addSystemLine(data);
++    });
++
++    // Chat.
++    socket.on('serverSendPlayerChat', function (data) {
++        window.chat.addChatLine(data.sender, data.message, false);
++    });
++
++    // Handle movement.
++    socket.on('serverTellPlayerMove', function (playerData, userData, foodsList, massList, virusList) {
++        if (global.playerType == 'player') {
++            player.x = playerData.x;
++            player.y = playerData.y;
++            player.hue = playerData.hue;
++            player.massTotal = playerData.massTotal;
++            player.cells = playerData.cells;
++            features.massChanged(playerData.massTotal);
++            player.id = playerData.id;
++            effects.update(playerData, userData, foodsList);
++        }
++        users = userData;
++        foods = foodsList;
++        viruses = virusList;
++        fireFood = massList;
++    });
++
++    // Death.
++    socket.on('RIP', function () {
++        features.gameEnded();
++        global.gameStart = false;
++        render.drawErrorMessage('You died!', graph, global.screen);
++        window.setTimeout(() => {
++            document.getElementById('gameAreaWrapper').style.opacity = 0;
++            document.getElementById('startMenuWrapper').style.maxHeight = '1000px';
++            if (global.animLoopHandle) {
++                window.cancelAnimationFrame(global.animLoopHandle);
++                global.animLoopHandle = undefined;
++            }
++        }, 2500);
++    });
++
++    socket.on('kick', function (reason) {
++        global.gameStart = false;
++        global.kicked = true;
++        if (reason !== '') {
++            render.drawErrorMessage('You were kicked for: ' + reason, graph, global.screen);
++        }
++        else {
++            render.drawErrorMessage('You were kicked!', graph, global.screen);
++        }
++        socket.close();
++    });
++}
++
++const isUnnamedCell = (name) => name.length < 1;
++
++const getPosition = (entity, player, screen) => {
++    return {
++        x: entity.x - player.x + screen.width / 2,
++        y: entity.y - player.y + screen.height / 2
++    }
++}
++
++window.requestAnimFrame = (function () {
++    return window.requestAnimationFrame ||
++        window.webkitRequestAnimationFrame ||
++        window.mozRequestAnimationFrame ||
++        window.msRequestAnimationFrame ||
++        function (callback) {
++            window.setTimeout(callback, 1000 / 60);
++        };
++})();
++
++window.cancelAnimFrame = (function (handle) {
++    return window.cancelAnimationFrame ||
++        window.mozCancelAnimationFrame;
++})();
++
++function animloop() {
++    global.animLoopHandle = window.requestAnimFrame(animloop);
++    gameLoop();
++}
++
++// Dopame OS: the heartbeat used to ride only on animation frames, which stop in a
++// window that is hidden or behind another one; after 5 s the server kicked the
++// player, so two windows could not stay in the same game. Send it on a timer too.
++setInterval(function () {
++    if (global.gameStart && socket && global.playerType === 'player') {
++        socket.emit('0', window.canvas.target);
++    }
++}, 1000);
++
++function gameLoop() {
++    if (global.gameStart) {
++        graph.fillStyle = global.backgroundColor;
++        graph.fillRect(0, 0, global.screen.width, global.screen.height);
++
++        render.drawGrid(global, player, global.screen, graph);
++        foods.forEach(food => {
++            let position = getPosition(food, player, global.screen);
++            render.drawFood(position, food, graph);
++        });
++        fireFood.forEach(fireFood => {
++            let position = getPosition(fireFood, player, global.screen);
++            render.drawFireFood(position, fireFood, playerConfig, graph);
++        });
++        viruses.forEach(virus => {
++            let position = getPosition(virus, player, global.screen);
++            render.drawVirus(position, virus, graph);
++        });
++
++
++        let borders = { // Position of the borders on the screen
++            left: global.screen.width / 2 - player.x,
++            right: global.screen.width / 2 + global.game.width - player.x,
++            top: global.screen.height / 2 - player.y,
++            bottom: global.screen.height / 2 + global.game.height - player.y
++        }
++        render.drawOutside(borders, global.screen, graph);
++        if (global.borderDraw) {
++            render.drawBorder(borders, graph);
++        }
++
++        var cellsToDraw = [];
++        for (var i = 0; i < users.length; i++) {
++            let color = 'hsl(' + users[i].hue + ', 100%, 50%)';
++            let borderColor = 'hsl(' + users[i].hue + ', 100%, 45%)';
++            let scale = users[i].id === player.id ? effects.cellScale() : 1;
++            for (var j = 0; j < users[i].cells.length; j++) {
++                cellsToDraw.push({
++                    color: color,
++                    borderColor: borderColor,
++                    hue: users[i].hue,
++                    mass: users[i].cells[j].mass,
++                    name: users[i].name,
++                    radius: users[i].cells[j].radius * scale,
++                    x: users[i].cells[j].x - player.x + global.screen.width / 2,
++                    y: users[i].cells[j].y - player.y + global.screen.height / 2
++                });
++            }
++        }
++        cellsToDraw.sort(function (obj1, obj2) {
++            return obj1.mass - obj2.mass;
++        });
++        render.drawCells(cellsToDraw, playerConfig, global.toggleMassState, borders, graph);
++        effects.draw(graph, player, global.screen);
++
++        socket.emit('0', window.canvas.target); // playerSendTarget "Heartbeat".
++        features.drawMinimap(player, users);
++        features.updateStatus(player);
++    }
++}
++
++window.addEventListener('resize', resize);
++
++function resize() {
++    if (!socket) return;
++
++    player.screenWidth = c.width = global.screen.width = global.playerType == 'player' ? window.innerWidth : global.game.width;
++    player.screenHeight = c.height = global.screen.height = global.playerType == 'player' ? window.innerHeight : global.game.height;
++
++    if (global.playerType == 'spectator') {
++        player.x = global.game.width / 2;
++        player.y = global.game.height / 2;
++    }
++
++    socket.emit('windowResized', { screenWidth: global.screen.width, screenHeight: global.screen.height });
++}
+diff --git a/src/client/js/effects.js b/src/client/js/effects.js
+new file mode 100644
+index 0000000..64d0122
+--- /dev/null
++++ b/src/client/js/effects.js
+@@ -0,0 +1,184 @@
++// Dopame OS (new feature): eating feels like eating.
++//
++// The server only sends what is on screen now, so the page compares each update
++// with the one before: food that vanished next to one of your cells was eaten by
++// you. It then draws a burst of crumbs that are pulled into the cell, a floating
++// "+N", a short squash of the cell and a soft "pop". Eating a player gives a
++// bigger burst. Everything here is drawing only; the game rules are unchanged.
++
++const MAX_PARTICLES = 400;
++
++let particles = [];
++let texts = [];
++let lastFoods = new Map();
++let lastUsers = new Map();
++let lastMass = 0;
++let pulse = { start: 0, strength: 0 };
++let audio = null;
++let lastPop = 0;
++
++const now = () => (window.performance ? performance.now() : Date.now());
++
++const reducedMotion = () =>
++    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
++
++function pop(big) {
++    const t = now();
++    if (t - lastPop < 70) return;
++    lastPop = t;
++    try {
++        if (!audio) {
++            const Ctx = window.AudioContext || window.webkitAudioContext;
++            if (!Ctx) return;
++            audio = new Ctx();
++        }
++        if (audio.state === 'suspended') audio.resume();
++        const osc = audio.createOscillator();
++        const gain = audio.createGain();
++        const start = audio.currentTime;
++        osc.type = 'sine';
++        osc.frequency.setValueAtTime(big ? 260 : 520 + Math.random() * 160, start);
++        osc.frequency.exponentialRampToValueAtTime(big ? 90 : 980, start + (big ? 0.25 : 0.08));
++        gain.gain.setValueAtTime(big ? 0.18 : 0.05, start);
++        gain.gain.exponentialRampToValueAtTime(0.0001, start + (big ? 0.3 : 0.1));
++        osc.connect(gain).connect(audio.destination);
++        osc.start(start);
++        osc.stop(start + 0.32);
++    } catch (e) { /* no sound is fine */ }
++}
++
++function nearestCell(x, y, cells) {
++    let best = null;
++    let bestGap = Infinity;
++    for (const cell of cells || []) {
++        const gap = Math.hypot(cell.x - x, cell.y - y) - cell.radius;
++        if (gap < bestGap) { bestGap = gap; best = cell; }
++    }
++    return { cell: best, gap: bestGap };
++}
++
++function burst(x, y, hue, cell, count, speed) {
++    if (reducedMotion()) count = Math.min(count, 3);
++    for (let i = 0; i < count && particles.length < MAX_PARTICLES; i++) {
++        const angle = Math.random() * Math.PI * 2;
++        const v = speed * (0.4 + Math.random() * 0.8);
++        particles.push({
++            x, y,
++            vx: Math.cos(angle) * v,
++            vy: Math.sin(angle) * v,
++            r: 2 + Math.random() * 3,
++            hue: hue + (Math.random() * 30 - 15),
++            born: now(),
++            life: 420 + Math.random() * 260,
++            target: cell,
++        });
++    }
++}
++
++function floatText(x, y, text, big) {
++    texts.push({ x, y, text, big, born: now(), life: big ? 1200 : 700 });
++    if (texts.length > 40) texts.shift();
++}
++
++// Called with every 'serverTellPlayerMove' update.
++function update(playerData, users, foods) {
++    const mine = playerData.cells || [];
++
++    const foodsNow = new Map();
++    for (const food of foods) foodsNow.set(food.id, food);
++    let eaten = 0;
++    for (const [id, food] of lastFoods) {
++        if (foodsNow.has(id)) continue;
++        const { cell, gap } = nearestCell(food.x, food.y, mine);
++        if (cell && gap < 6) {
++            eaten++;
++            burst(food.x, food.y, food.hue, cell, 7, 2.2);
++        }
++    }
++    lastFoods = foodsNow;
++
++    const usersNow = new Map();
++    for (const user of users) usersNow.set(user.id, user);
++    let ateUser = false;
++    for (const [id, user] of lastUsers) {
++        if (id === playerData.id || usersNow.has(id)) continue;
++        for (const other of user.cells || []) {
++            const { cell, gap } = nearestCell(other.x, other.y, mine);
++            if (cell && gap < other.radius) {
++                ateUser = true;
++                burst(other.x, other.y, user.hue, cell, 36, 4.5);
++                floatText(cell.x, cell.y - cell.radius, '+' + Math.round(other.mass), true);
++            }
++        }
++    }
++    lastUsers = usersNow;
++
++    const mass = playerData.massTotal || 0;
++    const gained = mass - lastMass;
++    if (lastMass > 0 && gained > 0) {
++        const biggest = mine.reduce((a, b) => (b.radius > (a ? a.radius : 0) ? b : a), null);
++        if (eaten && biggest && !ateUser) floatText(biggest.x, biggest.y - biggest.radius, '+' + eaten, false);
++        pulse = { start: now(), strength: ateUser ? 0.12 : Math.min(0.06, 0.02 + eaten * 0.01) };
++        pop(ateUser);
++    }
++    lastMass = mass;
++}
++
++// Scale for your own cells: a quick squash and bounce after each bite.
++function cellScale() {
++    if (reducedMotion()) return 1;
++    const t = (now() - pulse.start) / 260;
++    if (t >= 1) return 1;
++    return 1 + pulse.strength * Math.sin(t * Math.PI) * (1 - t);
++}
++
++function reset() {
++    particles = [];
++    texts = [];
++    lastFoods = new Map();
++    lastUsers = new Map();
++    lastMass = 0;
++}
++
++// Draws crumbs and "+N" texts; positions are in world units.
++function draw(graph, player, screen) {
++    const t = now();
++    const ox = screen.width / 2 - player.x;
++    const oy = screen.height / 2 - player.y;
++
++    particles = particles.filter((p) => t - p.born < p.life);
++    for (const p of particles) {
++        const age = (t - p.born) / p.life;
++        if (p.target) {
++            // Fly out a little, then get pulled into the cell that ate it.
++            const pull = Math.min(1, age * 1.6);
++            p.vx = p.vx * 0.9 + (p.target.x - p.x) * 0.02 * pull;
++            p.vy = p.vy * 0.9 + (p.target.y - p.y) * 0.02 * pull;
++        }
++        p.x += p.vx;
++        p.y += p.vy;
++        graph.globalAlpha = Math.max(0, 1 - age);
++        graph.fillStyle = 'hsl(' + p.hue + ', 95%, 60%)';
++        graph.beginPath();
++        graph.arc(p.x + ox, p.y + oy, p.r * (1 - age * 0.6), 0, Math.PI * 2);
++        graph.fill();
++    }
++
++    texts = texts.filter((s) => t - s.born < s.life);
++    graph.textAlign = 'center';
++    graph.textBaseline = 'middle';
++    for (const s of texts) {
++        const age = (t - s.born) / s.life;
++        graph.globalAlpha = Math.max(0, 1 - age);
++        graph.font = 'bold ' + (s.big ? 30 : 18) + 'px "Segoe UI", sans-serif';
++        graph.lineWidth = 4;
++        graph.strokeStyle = 'rgba(20, 28, 52, 0.6)';
++        graph.fillStyle = s.big ? '#ffd166' : '#ffffff';
++        const y = s.y + oy - 10 - age * 40;
++        graph.strokeText(s.text, s.x + ox, y);
++        graph.fillText(s.text, s.x + ox, y);
++    }
++    graph.globalAlpha = 1;
++}
++
++module.exports = { update, draw, cellScale, reset };
+diff --git a/src/client/js/render.js b/src/client/js/render.js
+index feb7f2c..cf3d9b0 100644
+--- a/src/client/js/render.js
++++ b/src/client/js/render.js
+@@ -1,191 +1,222 @@
+-const FULL_ANGLE = 2 * Math.PI;
+-
+-const drawRoundObject = (position, radius, graph) => {
+-    graph.beginPath();
+-    graph.arc(position.x, position.y, radius, 0, FULL_ANGLE);
+-    graph.closePath();
+-    graph.fill();
+-    graph.stroke();
+-}
+-
+-const drawFood = (position, food, graph) => {
+-    graph.fillStyle = 'hsl(' + food.hue + ', 100%, 50%)';
+-    graph.strokeStyle = 'hsl(' + food.hue + ', 100%, 45%)';
+-    graph.lineWidth = 0;
+-    // Dopame OS: the "Rounded food" setting (and -roundfood) set global.foodSides,
+-    // which upstream never read; fewer than 10 sides draws food as a polygon.
+-    const sides = require('./global').foodSides;
+-    if (sides && sides < 10) {
+-        graph.beginPath();
+-        for (let i = 0; i < sides; i++) {
+-            const theta = (FULL_ANGLE * i) / sides;
+-            graph.lineTo(position.x + food.radius * Math.cos(theta), position.y + food.radius * Math.sin(theta));
+-        }
+-        graph.closePath();
+-        graph.fill();
+-        graph.stroke();
+-        return;
+-    }
+-    drawRoundObject(position, food.radius, graph);
+-};
+-
+-const drawVirus = (position, virus, graph) => {
+-    graph.strokeStyle = virus.stroke;
+-    graph.fillStyle = virus.fill;
+-    graph.lineWidth = virus.strokeWidth;
+-    let theta = 0;
+-    let sides = 20;
+-
+-    graph.beginPath();
+-    for (let theta = 0; theta < FULL_ANGLE; theta += FULL_ANGLE / sides) {
+-        let point = circlePoint(position, virus.radius, theta);
+-        graph.lineTo(point.x, point.y);
+-    }
+-    graph.closePath();
+-    graph.stroke();
+-    graph.fill();
+-};
+-
+-const drawFireFood = (position, mass, playerConfig, graph) => {
+-    graph.strokeStyle = 'hsl(' + mass.hue + ', 100%, 45%)';
+-    graph.fillStyle = 'hsl(' + mass.hue + ', 100%, 50%)';
+-    graph.lineWidth = playerConfig.border + 2;
+-    drawRoundObject(position, mass.radius - 1, graph);
+-};
+-
+-const valueInRange = (min, max, value) => Math.min(max, Math.max(min, value))
+-
+-const circlePoint = (origo, radius, theta) => ({
+-    x: origo.x + radius * Math.cos(theta),
+-    y: origo.y + radius * Math.sin(theta)
+-});
+-
+-const cellTouchingBorders = (cell, borders) =>
+-    cell.x - cell.radius <= borders.left ||
+-    cell.x + cell.radius >= borders.right ||
+-    cell.y - cell.radius <= borders.top ||
+-    cell.y + cell.radius >= borders.bottom
+-
+-const regulatePoint = (point, borders) => ({
+-    x: valueInRange(borders.left, borders.right, point.x),
+-    y: valueInRange(borders.top, borders.bottom, point.y)
+-});
+-
+-const drawCellWithLines = (cell, borders, graph) => {
+-    let pointCount = 30 + ~~(cell.mass / 5);
+-    let points = [];
+-    for (let theta = 0; theta < FULL_ANGLE; theta += FULL_ANGLE / pointCount) {
+-        let point = circlePoint(cell, cell.radius, theta);
+-        points.push(regulatePoint(point, borders));
+-    }
+-    graph.beginPath();
+-    graph.moveTo(points[0].x, points[0].y);
+-    for (let i = 1; i < points.length; i++) {
+-        graph.lineTo(points[i].x, points[i].y);
+-    }
+-    graph.closePath();
+-    graph.fill();
+-    graph.stroke();
+-}
+-
+-const drawCells = (cells, playerConfig, toggleMassState, borders, graph) => {
+-    for (let cell of cells) {
+-        // Draw the cell itself
+-        graph.fillStyle = cell.color;
+-        graph.strokeStyle = cell.borderColor;
+-        graph.lineWidth = 6;
+-        if (cellTouchingBorders(cell, borders)) {
+-            // Asssemble the cell from lines
+-            drawCellWithLines(cell, borders, graph);
+-        } else {
+-            // Border corrections are not needed, the cell can be drawn as a circle
+-            drawRoundObject(cell, cell.radius, graph);
+-        }
+-
+-        // Draw the name of the player
+-        let fontSize = Math.max(cell.radius / 3, 12);
+-        graph.lineWidth = playerConfig.textBorderSize;
+-        graph.fillStyle = playerConfig.textColor;
+-        graph.strokeStyle = playerConfig.textBorder;
+-        graph.miterLimit = 1;
+-        graph.lineJoin = 'round';
+-        graph.textAlign = 'center';
+-        graph.textBaseline = 'middle';
+-        graph.font = 'bold ' + fontSize + 'px sans-serif';
+-        graph.strokeText(cell.name, cell.x, cell.y);
+-        graph.fillText(cell.name, cell.x, cell.y);
+-
+-        // Draw the mass (if enabled)
+-        if (toggleMassState === 1) {
+-            graph.font = 'bold ' + Math.max(fontSize / 3 * 2, 10) + 'px sans-serif';
+-            if (cell.name.length === 0) fontSize = 0;
+-            graph.strokeText(Math.round(cell.mass), cell.x, cell.y + fontSize);
+-            graph.fillText(Math.round(cell.mass), cell.x, cell.y + fontSize);
+-        }
+-    }
+-};
+-
+-const drawGrid = (global, player, screen, graph) => {
+-    graph.lineWidth = 1;
+-    graph.strokeStyle = global.lineColor;
+-    graph.globalAlpha = 0.08;
+-    graph.beginPath();
+-
+-    for (let x = -player.x; x < screen.width; x += screen.height / 18) {
+-        graph.moveTo(x, 0);
+-        graph.lineTo(x, screen.height);
+-    }
+-
+-    for (let y = -player.y; y < screen.height; y += screen.height / 18) {
+-        graph.moveTo(0, y);
+-        graph.lineTo(screen.width, y);
+-    }
+-
+-    graph.stroke();
+-    graph.globalAlpha = 1;
+-};
+-
+-const drawBorder = (borders, graph) => {
+-    graph.lineWidth = 1;
+-    graph.strokeStyle = '#000000'
+-    graph.beginPath()
+-    graph.moveTo(borders.left, borders.top);
+-    graph.lineTo(borders.right, borders.top);
+-    graph.lineTo(borders.right, borders.bottom);
+-    graph.lineTo(borders.left, borders.bottom);
+-    graph.closePath()
+-    graph.stroke();
+-};
+-
+-// Dopame OS: shade everything outside the world and mark its edge, so a cell that
+-// is pressed flat against the edge is plainly touching a wall, not cut in half.
+-const drawOutside = (borders, screen, graph) => {
+-    graph.fillStyle = 'rgba(20, 28, 52, 0.55)';
+-    graph.beginPath();
+-    graph.rect(0, 0, screen.width, screen.height);
+-    graph.rect(borders.left, borders.top, borders.right - borders.left, borders.bottom - borders.top);
+-    graph.fill('evenodd');
+-    graph.lineWidth = 4;
+-    graph.strokeStyle = 'rgba(47, 124, 246, 0.6)';
+-    graph.strokeRect(borders.left, borders.top, borders.right - borders.left, borders.bottom - borders.top);
+-};
+-
+-const drawErrorMessage = (message, graph, screen) => {
+-    graph.fillStyle = '#333333';
+-    graph.fillRect(0, 0, screen.width, screen.height);
+-    graph.textAlign = 'center';
+-    graph.fillStyle = '#FFFFFF';
+-    graph.font = 'bold 30px sans-serif';
+-    graph.fillText(message, screen.width / 2, screen.height / 2);
+-}
+-
+-module.exports = {
+-    drawFood,
+-    drawVirus,
+-    drawFireFood,
+-    drawCells,
+-    drawErrorMessage,
+-    drawOutside,
+-    drawGrid,
+-    drawBorder
++const FULL_ANGLE = 2 * Math.PI;
++
++const drawRoundObject = (position, radius, graph) => {
++    graph.beginPath();
++    graph.arc(position.x, position.y, radius, 0, FULL_ANGLE);
++    graph.closePath();
++    graph.fill();
++    graph.stroke();
++}
++
++const drawFood = (position, food, graph) => {
++    graph.fillStyle = 'hsl(' + food.hue + ', 90%, 55%)';
++    graph.strokeStyle = 'hsl(' + food.hue + ', 90%, 42%)';
++    graph.lineWidth = 0;
++    // Dopame OS: the "Rounded food" setting (and -roundfood) set global.foodSides,
++    // which upstream never read; fewer than 10 sides draws food as a polygon.
++    const sides = require('./global').foodSides;
++    if (sides && sides < 10) {
++        graph.beginPath();
++        for (let i = 0; i < sides; i++) {
++            const theta = (FULL_ANGLE * i) / sides;
++            graph.lineTo(position.x + food.radius * Math.cos(theta), position.y + food.radius * Math.sin(theta));
++        }
++        graph.closePath();
++        graph.fill();
++        graph.stroke();
++        return;
++    }
++    drawRoundObject(position, food.radius, graph);
++    // Dopame OS: a light spot, so food looks like a small ball.
++    graph.fillStyle = 'rgba(255, 255, 255, 0.55)';
++    graph.beginPath();
++    graph.arc(position.x - food.radius * 0.35, position.y - food.radius * 0.35, food.radius * 0.38, 0, FULL_ANGLE);
++    graph.fill();
++};
++
++const drawVirus = (position, virus, graph) => {
++    graph.strokeStyle = virus.stroke;
++    // Dopame OS: shaded like a ball.
++    const shade = graph.createRadialGradient(position.x - virus.radius * 0.35, position.y - virus.radius * 0.4, virus.radius * 0.1, position.x, position.y, virus.radius);
++    shade.addColorStop(0, '#b6ffb0');
++    shade.addColorStop(0.6, virus.fill);
++    shade.addColorStop(1, '#16a316');
++    graph.fillStyle = shade;
++    graph.lineWidth = virus.strokeWidth;
++    let theta = 0;
++    let sides = 20;
++
++    graph.beginPath();
++    for (let theta = 0; theta < FULL_ANGLE; theta += FULL_ANGLE / sides) {
++        let point = circlePoint(position, virus.radius, theta);
++        graph.lineTo(point.x, point.y);
++    }
++    graph.closePath();
++    graph.stroke();
++    graph.fill();
++};
++
++const drawFireFood = (position, mass, playerConfig, graph) => {
++    graph.strokeStyle = 'hsl(' + mass.hue + ', 100%, 45%)';
++    graph.fillStyle = 'hsl(' + mass.hue + ', 100%, 50%)';
++    graph.lineWidth = playerConfig.border + 2;
++    drawRoundObject(position, mass.radius - 1, graph);
++};
++
++const valueInRange = (min, max, value) => Math.min(max, Math.max(min, value))
++
++const circlePoint = (origo, radius, theta) => ({
++    x: origo.x + radius * Math.cos(theta),
++    y: origo.y + radius * Math.sin(theta)
++});
++
++const cellTouchingBorders = (cell, borders) =>
++    cell.x - cell.radius <= borders.left ||
++    cell.x + cell.radius >= borders.right ||
++    cell.y - cell.radius <= borders.top ||
++    cell.y + cell.radius >= borders.bottom
++
++const regulatePoint = (point, borders) => ({
++    x: valueInRange(borders.left, borders.right, point.x),
++    y: valueInRange(borders.top, borders.bottom, point.y)
++});
++
++const drawCellWithLines = (cell, borders, graph) => {
++    let pointCount = 30 + ~~(cell.mass / 5);
++    let points = [];
++    for (let theta = 0; theta < FULL_ANGLE; theta += FULL_ANGLE / pointCount) {
++        let point = circlePoint(cell, cell.radius, theta);
++        points.push(regulatePoint(point, borders));
++    }
++    graph.beginPath();
++    graph.moveTo(points[0].x, points[0].y);
++    for (let i = 1; i < points.length; i++) {
++        graph.lineTo(points[i].x, points[i].y);
++    }
++    graph.closePath();
++    graph.fill();
++    graph.stroke();
++}
++
++const drawCells = (cells, playerConfig, toggleMassState, borders, graph) => {
++    for (let cell of cells) {
++        // Draw the cell itself
++        // Dopame OS: light from the top left, a darker rim and a soft shadow, so a cell
++        // reads as a ball, not a flat disc.
++        if (cell.hue !== undefined) {
++            const shade = graph.createRadialGradient(cell.x - cell.radius * 0.35, cell.y - cell.radius * 0.4, cell.radius * 0.05, cell.x, cell.y, cell.radius);
++            shade.addColorStop(0, 'hsl(' + cell.hue + ', 100%, 78%)');
++            shade.addColorStop(0.55, 'hsl(' + cell.hue + ', 95%, 55%)');
++            shade.addColorStop(1, 'hsl(' + cell.hue + ', 90%, 38%)');
++            graph.fillStyle = shade;
++        } else {
++            graph.fillStyle = cell.color;
++        }
++        graph.strokeStyle = cell.borderColor;
++        graph.lineWidth = 6;
++        graph.shadowColor = 'rgba(20, 28, 52, 0.28)';
++        graph.shadowBlur = Math.min(30, cell.radius * 0.35);
++        graph.shadowOffsetY = Math.min(12, cell.radius * 0.12);
++        if (cellTouchingBorders(cell, borders)) {
++            // Asssemble the cell from lines
++            drawCellWithLines(cell, borders, graph);
++        } else {
++            // Border corrections are not needed, the cell can be drawn as a circle
++            drawRoundObject(cell, cell.radius, graph);
++        }
++        graph.shadowColor = 'transparent';
++        graph.shadowBlur = 0;
++        graph.shadowOffsetY = 0;
++        // A gloss spot on the upper left.
++        graph.fillStyle = 'rgba(255, 255, 255, 0.28)';
++        graph.beginPath();
++        graph.ellipse(cell.x - cell.radius * 0.32, cell.y - cell.radius * 0.42, cell.radius * 0.32, cell.radius * 0.18, -0.6, 0, FULL_ANGLE);
++        graph.fill();
++
++        // Draw the name of the player
++        let fontSize = Math.max(cell.radius / 3, 12);
++        graph.lineWidth = playerConfig.textBorderSize;
++        graph.fillStyle = playerConfig.textColor;
++        graph.strokeStyle = playerConfig.textBorder;
++        graph.miterLimit = 1;
++        graph.lineJoin = 'round';
++        graph.textAlign = 'center';
++        graph.textBaseline = 'middle';
++        graph.font = 'bold ' + fontSize + 'px sans-serif';
++        graph.strokeText(cell.name, cell.x, cell.y);
++        graph.fillText(cell.name, cell.x, cell.y);
++
++        // Draw the mass (if enabled)
++        if (toggleMassState === 1) {
++            graph.font = 'bold ' + Math.max(fontSize / 3 * 2, 10) + 'px sans-serif';
++            if (cell.name.length === 0) fontSize = 0;
++            graph.strokeText(Math.round(cell.mass), cell.x, cell.y + fontSize);
++            graph.fillText(Math.round(cell.mass), cell.x, cell.y + fontSize);
++        }
++    }
++};
++
++const drawGrid = (global, player, screen, graph) => {
++    graph.lineWidth = 1;
++    graph.strokeStyle = global.lineColor;
++    graph.globalAlpha = 0.08;
++    graph.beginPath();
++
++    for (let x = -player.x; x < screen.width; x += screen.height / 18) {
++        graph.moveTo(x, 0);
++        graph.lineTo(x, screen.height);
++    }
++
++    for (let y = -player.y; y < screen.height; y += screen.height / 18) {
++        graph.moveTo(0, y);
++        graph.lineTo(screen.width, y);
++    }
++
++    graph.stroke();
++    graph.globalAlpha = 1;
++};
++
++const drawBorder = (borders, graph) => {
++    graph.lineWidth = 1;
++    graph.strokeStyle = '#000000'
++    graph.beginPath()
++    graph.moveTo(borders.left, borders.top);
++    graph.lineTo(borders.right, borders.top);
++    graph.lineTo(borders.right, borders.bottom);
++    graph.lineTo(borders.left, borders.bottom);
++    graph.closePath()
++    graph.stroke();
++};
++
++// Dopame OS: shade everything outside the world and mark its edge, so a cell that
++// is pressed flat against the edge is plainly touching a wall, not cut in half.
++const drawOutside = (borders, screen, graph) => {
++    graph.fillStyle = 'rgba(20, 28, 52, 0.55)';
++    graph.beginPath();
++    graph.rect(0, 0, screen.width, screen.height);
++    graph.rect(borders.left, borders.top, borders.right - borders.left, borders.bottom - borders.top);
++    graph.fill('evenodd');
++    graph.lineWidth = 4;
++    graph.strokeStyle = 'rgba(47, 124, 246, 0.6)';
++    graph.strokeRect(borders.left, borders.top, borders.right - borders.left, borders.bottom - borders.top);
++};
++
++const drawErrorMessage = (message, graph, screen) => {
++    graph.fillStyle = '#333333';
++    graph.fillRect(0, 0, screen.width, screen.height);
++    graph.textAlign = 'center';
++    graph.fillStyle = '#FFFFFF';
++    graph.font = 'bold 30px sans-serif';
++    graph.fillText(message, screen.width / 2, screen.height / 2);
++}
++
++module.exports = {
++    drawFood,
++    drawVirus,
++    drawFireFood,
++    drawCells,
++    drawErrorMessage,
++    drawOutside,
++    drawGrid,
++    drawBorder
+ };
+\ No newline at end of file

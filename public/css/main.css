@@ -334,3 +334,257 @@ input [type="image"]:focus{
 .last-game { margin: 8px 0 0; font-size: 14px; }
 .bots-setting { display: inline-block; margin-top: 8px; font-size: 14px; }
 .bots-setting input { width: 48px; margin-left: 6px; }
+
+/* Dopame OS: a cleaner look. Only colours, spacing and shapes change; every control
+   keeps its id, name and place in the page. */
+* {
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+html, body { background: #0f1424; }
+
+#startMenuWrapper {
+    position: fixed;
+    inset: 0;
+    overflow-y: auto;
+    background:
+        radial-gradient(circle at 12% 20%, rgba(255, 99, 132, 0.55) 0 70px, transparent 71px),
+        radial-gradient(circle at 85% 18%, rgba(54, 162, 235, 0.55) 0 110px, transparent 111px),
+        radial-gradient(circle at 78% 82%, rgba(75, 214, 140, 0.5) 0 150px, transparent 151px),
+        radial-gradient(circle at 18% 85%, rgba(255, 196, 61, 0.5) 0 45px, transparent 46px),
+        radial-gradient(circle at 40% 60%, rgba(160, 110, 255, 0.45) 0 22px, transparent 23px),
+        radial-gradient(circle at 62% 35%, rgba(255, 140, 70, 0.5) 0 14px, transparent 15px),
+        linear-gradient(160deg, #141a33 0%, #1d2547 55%, #121a30 100%);
+}
+
+#startMenu {
+    margin-top: 6vh;
+    margin-bottom: 40px;
+    width: 380px;
+    padding: 30px 30px 24px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.97);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    color: #1f2a44;
+}
+
+#startMenu > p:first-child {
+    margin: 0 0 20px;
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    color: #1f2a44;
+}
+
+#startMenu > p:first-child::before {
+    content: "";
+    display: block;
+    width: 56px;
+    height: 56px;
+    margin: 0 auto 14px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #a8e6ff, #2f7cf6 65%, #1d4fb8);
+    box-shadow: 40px 24px 0 -18px #ff6b8a, -38px 22px 0 -22px #4bd68c, 0 10px 20px rgba(47, 124, 246, 0.35);
+}
+
+#playerNameInput {
+    height: 48px;
+    font-size: 16px;
+    border: 2px solid #e3e8f2;
+    border-radius: 12px;
+    background: #f6f8fc;
+    margin-bottom: 2px;
+}
+
+#playerNameInput:focus, #playerNameInput.focus {
+    border: 2px solid #2f7cf6;
+    background: #fff;
+    box-shadow: 0 0 0 4px rgba(47, 124, 246, 0.15);
+}
+
+#startMenu .input-error { display: block; text-align: center; min-height: 18px; }
+#startMenu > br { display: none; }
+
+#startButton, #spectateButton, #settingsButton {
+    top: 0;
+    height: 48px;
+    margin: 0 0 10px;
+    font-size: 17px;
+    font-weight: 600;
+    border: 0;
+    border-radius: 12px;
+    -webkit-box-shadow: none;
+    box-shadow: none;
+    text-shadow: none;
+    transition: transform 0.12s, box-shadow 0.12s, background 0.12s;
+}
+
+#startButton {
+    background: linear-gradient(135deg, #2f7cf6, #5b5bf0);
+    color: #fff;
+    box-shadow: 0 8px 20px rgba(63, 100, 240, 0.35);
+}
+
+#spectateButton, #settingsButton {
+    width: calc(50% - 5px);
+    display: inline-block;
+    background: #eef2f9;
+    color: #33415e;
+}
+#spectateButton { margin-right: 6px; }
+
+#startButton:hover, #startButton:active {
+    top: 0;
+    transform: translateY(-1px);
+    background: linear-gradient(135deg, #3d88ff, #6a6af7);
+    box-shadow: 0 10px 24px rgba(63, 100, 240, 0.45);
+}
+#spectateButton:hover, #spectateButton:active,
+#settingsButton:hover, #settingsButton:active {
+    top: 0;
+    background: #e2e8f4;
+    box-shadow: none;
+}
+#startButton:focus-visible, #spectateButton:focus-visible, #settingsButton:focus-visible,
+#botCount:focus-visible {
+    outline: 3px solid rgba(47, 124, 246, 0.5);
+    outline-offset: 2px;
+}
+
+.bots-setting {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 6px 0 4px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: #f6f8fc;
+    font-size: 15px;
+    color: #33415e;
+}
+.bots-setting input {
+    width: 64px;
+    height: 32px;
+    margin: 0;
+    text-align: center;
+    font-size: 15px;
+    border: 2px solid #e3e8f2;
+    border-radius: 8px;
+    background: #fff;
+}
+
+.last-game {
+    margin: 4px 0 0;
+    text-align: center;
+    font-size: 14px;
+    color: #5b6b8c;
+}
+.last-game:empty { display: none; }
+
+#settings h3, #instructions h3 {
+    margin: 16px 0 6px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #8a97b2;
+}
+#startMenu #settings ul { margin: 0; padding: 4px 0; }
+#settings label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 4px 14px 4px 0;
+    font-size: 14px;
+    color: #33415e;
+    cursor: pointer;
+}
+#settings input[type="checkbox"] { accent-color: #2f7cf6; width: 16px; height: 16px; }
+
+#startMenu #instructions ul {
+    margin: 0;
+    padding: 0 0 0 18px;
+    color: #5b6b8c;
+}
+#instructions li { margin: 4px 0; font-size: 13px; line-height: 1.5; }
+
+/* In the game */
+#status {
+    top: 14px;
+    right: 14px;
+    min-width: 170px;
+    padding: 12px 16px 14px;
+    border-radius: 14px;
+    background: rgba(18, 24, 44, 0.72);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.6;
+    text-align: left;
+}
+#status .title {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: #9fb4ff;
+}
+#status .me { color: #ffd166; font-size: 14px; font-weight: 700; }
+
+.chatbox {
+    left: 14px;
+    bottom: 14px;
+    width: 300px;
+    height: 220px;
+    border-radius: 14px;
+    background: rgba(18, 24, 44, 0.62);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+    color: #e8ecf7;
+    overflow: hidden;
+}
+.chatbox .chat-list { height: 182px; padding: 8px 10px; }
+.chatbox .chat-list li { margin: 2px 0; font-size: 13px; }
+.chatbox .chat-list li.system { color: #b7a6ff; }
+.chatbox .chat-input {
+    height: 38px;
+    padding: 8px 12px;
+    color: #fff;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.06);
+}
+.chatbox .chat-input::placeholder { color: rgba(255, 255, 255, 0.5); }
+
+.minimap {
+    right: 14px;
+    bottom: 14px;
+    border-radius: 14px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.move-controls {
+    bottom: 14px;
+    padding: 8px;
+    border-radius: 16px;
+    background: rgba(18, 24, 44, 0.35);
+    opacity: 1;
+}
+.move-controls button {
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.9);
+    color: #33415e;
+    font-weight: 600;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+.move-controls button:hover, .move-controls button:focus {
+    background: #fff;
+    color: #2f7cf6;
+}
+.move-controls .move-action { background: linear-gradient(135deg, #2f7cf6, #5b5bf0); color: #fff; }
+.move-controls .move-action:hover, .move-controls .move-action:focus { background: linear-gradient(135deg, #3d88ff, #6a6af7); color: #fff; }
+
+/* Dopame OS: no empty line under the leaderboard title; a lighter chat box. */
+#status .title + br { display: none; }
+.chatbox { background: rgba(18, 24, 44, 0.45); }
+.chatbox .chat-list li { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }

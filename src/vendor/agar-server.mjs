@@ -33521,7 +33521,7 @@ var require_player = __commonJS(function(exports) {
       for (let i = 0;i < this.cells.length; i++) {
         let cell = this.cells[i];
         cell.move(this.x, this.y, this.target, slowBase, initMassLog);
-        gameLogic.adjustForBoundaries(cell, cell.radius / 3, 0, gameWidth, gameHeight);
+        gameLogic.adjustForBoundaries(cell, cell.radius, 0, gameWidth, gameHeight);
         xSum += cell.x;
         ySum += cell.y;
       }

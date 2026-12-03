@@ -1,0 +1,1891 @@
+From: Emma-yyuan <yyuantim@163.com>
+Subject: [PATCH] Dopame: cells stay round against the wall; tidier leaderboard and chat
+
+---
+diff --git a/src/client/css/main.css b/src/client/css/main.css
+index 3759524..e1a775e 100644
+--- a/src/client/css/main.css
++++ b/src/client/css/main.css
+@@ -1,585 +1,590 @@
+-* {
+-    font-family: sans-serif;
+-    font-size: 14px;
+-}
+-
+-html, body {
+-    background-color: #222;
+-    overflow: hidden;
+-}
+-
+-html, body, canvas {
+-    width: 100%;
+-    height: 100%;
+-    margin: 0;
+-    padding: 0;
+-    background: rgba(0, 0, 0, 0.4);
+-
+-}
+-
+-div {
+-    -webkit-user-select: none; /* webkit (safari, chrome) browsers */
+-    -moz-user-select: none; /* mozilla browsers */
+-    -khtml-user-select: none; /* webkit (konqueror) browsers */
+-    -ms-user-select: none; /* IE10+ */
+-}
+-
+-#split {
+-    position: absolute;
+-    bottom: 10px;
+-    left: 10px;
+-    width: 100px;
+-    height: 100px;
+-    padding: 5px;
+-    border: none;
+-}
+-
+-#feed {
+-    position: absolute;
+-    bottom: 10px;
+-    right: 10px;
+-    width: 100px;
+-    height: 100px;
+-    padding: 5px;
+-    border: none;
+-}
+-
+-#status {
+-    position: absolute;
+-    padding: 10px;
+-    background: rgba(0, 0, 0, 0.4);
+-    color: #FFF;
+-    font-size: 16.1px;
+-    top: 10px;
+-    right: 10px;
+-    font-weight: bold;
+-    text-align: center;
+-}
+-
+-#status .title {
+-    font-size: 25px;
+-}
+-
+-#status .me {
+-    color: #FF8888;
+-    font-size: 16.1px;
+-}
+-
+-.chatbox {
+-    position: absolute;
+-    width: 300px;
+-    height: 320px;
+-    background: rgba(22, 22, 22, 0.7);
+-    bottom: 5px;
+-    left: 5px;
+-    border-radius: 5px;
+-    pointer-events: none;
+-}
+-
+-.chatbox .chat-list {
+-    padding: 5px;
+-    margin: 0;
+-    list-style: none;
+-    box-sizing: border-box;
+-    height: 285px;
+-    overflow: hidden;
+-}
+-
+-.chatbox .chat-list li {
+-    padding: 2px;
+-    margin: 3px;
+-}
+-
+-.chatbox .chat-list li.me b {
+-    color: #ea6153;
+-}
+-
+-.chatbox .chat-list li.friend b {
+-    color: #2ecc71;
+-}
+-
+-.chatbox .chat-list li.system {
+-    color: #9b59b6;
+-    font-style: italic;
+-}
+-
+-.chatbox .chat-list li.system:before {
+-    content: "» ";
+-}
+-
+-.chatbox .chat-input {
+-    pointer-events: all;
+-    box-sizing: border-box;
+-    width: 100%;
+-    padding: 8px;
+-    background: transparent;
+-    border: none;
+-    border-top: 1px solid #DDD;
+-    outline: none;
+-}
+-
+-#startMenu {
+-    position: relative;
+-    margin: auto;
+-    margin-top: 100px;
+-    width: 350px;
+-    padding: 20px;
+-    border-radius: 5px;
+-    -moz-border-radius: 5px;
+-    -webkit-border-radius: 5px;
+-    background-color: white;
+-    box-sizing: border-box;
+-}
+-
+-#startMenu p {
+-    padding: 0;
+-    text-align: center;
+-    font-size: x-large;
+-    font-weight: bold;
+-}
+-
+-#playerNameInput {
+-    width: 100%;
+-    text-align: center;
+-    padding: 10px;
+-    border: solid 1px #dcdcdc;
+-    transition: box-shadow 0.3s, border 0.3s;
+-    box-sizing: border-box;
+-    border-radius: 5px;
+-    -moz-border-radius: 5px;
+-    -webkit-border-radius: 5px;
+-    margin-bottom: 10px;
+-    outline: none;
+-}
+-
+-#playerNameInput:focus, #playerNameInput.focus {
+-    border: solid 1px #CCCCCC;
+-    box-shadow: 0 0 3px 1px #DDDDDD;
+-}
+-
+-#startButton, #spectateButton {
+-    position: relative;
+-    margin: auto;
+-    margin-top: 10px;
+-    width: 100%;
+-    height: 40px;
+-    box-sizing: border-box;
+-    font-size: large;
+-    color: white;
+-    text-align: center;
+-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+-    background: #2ecc71;
+-    border: 0;
+-    border-bottom: 2px solid #28be68;
+-    cursor: pointer;
+-    -webkit-box-shadow: inset 0 -2px #28be68;
+-    box-shadow: inset 0 -2px #28be68;
+-    border-radius: 5px;
+-    -moz-border-radius: 5px;
+-    -webkit-border-radius: 5px;
+-    margin-bottom: 10px;
+-}
+-
+-#spectateButton:active, #spectateButton:hover,
+-#startButton:active, #startButton:hover {
+-    top: 1px;
+-    background: #55D88B;
+-    outline: none;
+-    -webkit-box-shadow: none;
+-    box-shadow: none;
+-}
+-
+-#settingsButton {
+-    position: relative;
+-    margin: auto;
+-    margin-top: 10px;
+-    width: 100%;
+-    height: 40px;
+-    box-sizing: border-box;
+-    font-size: large;
+-    color: white;
+-    text-align: center;
+-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+-    background: #2ecc71;
+-    border: 0;
+-    border-bottom: 2px solid #28be68;
+-    cursor: pointer;
+-    -webkit-box-shadow: inset 0 -2px #28be68;
+-    box-shadow: inset 0 -2px #28be68;
+-    border-radius: 5px;
+-    -moz-border-radius: 5px;
+-    -webkit-border-radius: 5px;
+-    margin-bottom: 10px;
+-}
+-
+-#settingsButton:active, #settingsButton:hover {
+-    top: 1px;
+-    background: #55D88B;
+-    outline: none;
+-    -webkit-box-shadow: none;
+-    box-shadow: none;
+-}
+-
+-#settings, #startMenuWrapper {
+-    -webkit-transition: max-height 1s;
+-    -moz-transition: max-height 1s;
+-    -ms-transition: max-height 1s;
+-    -o-transition: max-height 1s;
+-    transition: max-height 1s;
+-    overflow: hidden;
+-}
+-
+-#settings {
+-    max-height: 0;
+-}
+-
+-#startMenu h3 {
+-    padding-bottom: 0;
+-    margin-bottom: 0;
+-}
+-
+-#startMenu ul {
+-    margin: 10px;
+-    padding: 10px;
+-    margin-top: 0;
+-}
+-
+-#startMenu .input-error {
+-    color: red;
+-    opacity: 0;
+-    font-size : 12px;
+-}
+-
+-#startMenuWrapper {
+-    z-index: 2;
+-}
+-
+-#gameAreaWrapper {
+-    position: absolute !important;
+-    top: 0;
+-    left: 0;
+-    opacity: 0;
+-}
+-
+-@media only screen  and (min-width : 1224px) {
+-#mobile {
+-display: none;
+-	}
+-}
+-
+-@media only screen  and (max-width : 1224px) {
+-#chatbox {
+-display: none;
+-        }
+-}
+-
+-input [type="image"]:focus{
+- border:none;
+- outline: 1px solid transparent;
+- border-style: none;
+-}
+-
+-*:focus {
+- outline: 1px solid transparent;
+- border-style: none;
+-}
+-
+-/* Dopame OS (new features): minimap, movement buttons, results, computer players. */
+-.minimap {
+-    position: absolute;
+-    right: 10px;
+-    bottom: 10px;
+-    width: 160px;
+-    height: 160px;
+-    border-radius: 6px;
+-    display: none;
+-    z-index: 2;
+-}
+-.move-controls {
+-    position: absolute;
+-    left: 50%;
+-    bottom: 10px;
+-    transform: translateX(-50%);
+-    display: grid;
+-    grid-template-columns: repeat(3, 40px) 60px 60px;
+-    grid-template-rows: repeat(3, 32px);
+-    gap: 4px;
+-    z-index: 2;
+-    opacity: 0.75;
+-}
+-.move-controls button {
+-    font-size: 14px;
+-    border: none;
+-    border-radius: 6px;
+-    background: rgba(0, 0, 0, 0.45);
+-    color: #fff;
+-    cursor: pointer;
+-}
+-.move-controls button:hover, .move-controls button:focus { background: rgba(0, 0, 0, 0.7); }
+-.move-up { grid-column: 2; grid-row: 1; }
+-.move-left { grid-column: 1; grid-row: 2; }
+-.move-stop { grid-column: 2; grid-row: 2; }
+-.move-right { grid-column: 3; grid-row: 2; }
+-.move-down { grid-column: 2; grid-row: 3; }
+-.move-action:nth-of-type(6) { grid-column: 4; grid-row: 2; }
+-.move-action:nth-of-type(7) { grid-column: 5; grid-row: 2; }
+-.player-status {
+-    position: absolute;
+-    width: 1px;
+-    height: 1px;
+-    overflow: hidden;
+-    clip: rect(0 0 0 0);
+-    white-space: nowrap;
+-}
+-.last-game { margin: 8px 0 0; font-size: 14px; }
+-.bots-setting { display: inline-block; margin-top: 8px; font-size: 14px; }
+-.bots-setting input { width: 48px; margin-left: 6px; }
+-
+-/* Dopame OS: a cleaner look. Only colours, spacing and shapes change; every control
+-   keeps its id, name and place in the page. */
+-* {
+-    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+-}
+-
+-html, body { background: #0f1424; }
+-
+-#startMenuWrapper {
+-    position: fixed;
+-    inset: 0;
+-    overflow-y: auto;
+-    background:
+-        radial-gradient(circle at 12% 20%, rgba(255, 99, 132, 0.55) 0 70px, transparent 71px),
+-        radial-gradient(circle at 85% 18%, rgba(54, 162, 235, 0.55) 0 110px, transparent 111px),
+-        radial-gradient(circle at 78% 82%, rgba(75, 214, 140, 0.5) 0 150px, transparent 151px),
+-        radial-gradient(circle at 18% 85%, rgba(255, 196, 61, 0.5) 0 45px, transparent 46px),
+-        radial-gradient(circle at 40% 60%, rgba(160, 110, 255, 0.45) 0 22px, transparent 23px),
+-        radial-gradient(circle at 62% 35%, rgba(255, 140, 70, 0.5) 0 14px, transparent 15px),
+-        linear-gradient(160deg, #141a33 0%, #1d2547 55%, #121a30 100%);
+-}
+-
+-#startMenu {
+-    margin-top: 6vh;
+-    margin-bottom: 40px;
+-    width: 380px;
+-    padding: 30px 30px 24px;
+-    border-radius: 20px;
+-    background: rgba(255, 255, 255, 0.97);
+-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+-    color: #1f2a44;
+-}
+-
+-#startMenu > p:first-child {
+-    margin: 0 0 20px;
+-    font-size: 34px;
+-    font-weight: 800;
+-    letter-spacing: 0.5px;
+-    color: #1f2a44;
+-}
+-
+-#startMenu > p:first-child::before {
+-    content: "";
+-    display: block;
+-    width: 56px;
+-    height: 56px;
+-    margin: 0 auto 14px;
+-    border-radius: 50%;
+-    background: radial-gradient(circle at 35% 30%, #a8e6ff, #2f7cf6 65%, #1d4fb8);
+-    box-shadow: 40px 24px 0 -18px #ff6b8a, -38px 22px 0 -22px #4bd68c, 0 10px 20px rgba(47, 124, 246, 0.35);
+-}
+-
+-#playerNameInput {
+-    height: 48px;
+-    font-size: 16px;
+-    border: 2px solid #e3e8f2;
+-    border-radius: 12px;
+-    background: #f6f8fc;
+-    margin-bottom: 2px;
+-}
+-
+-#playerNameInput:focus, #playerNameInput.focus {
+-    border: 2px solid #2f7cf6;
+-    background: #fff;
+-    box-shadow: 0 0 0 4px rgba(47, 124, 246, 0.15);
+-}
+-
+-#startMenu .input-error { display: block; text-align: center; min-height: 18px; }
+-#startMenu > br { display: none; }
+-
+-#startButton, #spectateButton, #settingsButton {
+-    top: 0;
+-    height: 48px;
+-    margin: 0 0 10px;
+-    font-size: 17px;
+-    font-weight: 600;
+-    border: 0;
+-    border-radius: 12px;
+-    -webkit-box-shadow: none;
+-    box-shadow: none;
+-    text-shadow: none;
+-    transition: transform 0.12s, box-shadow 0.12s, background 0.12s;
+-}
+-
+-#startButton {
+-    background: linear-gradient(135deg, #2f7cf6, #5b5bf0);
+-    color: #fff;
+-    box-shadow: 0 8px 20px rgba(63, 100, 240, 0.35);
+-}
+-
+-#spectateButton, #settingsButton {
+-    width: calc(50% - 5px);
+-    display: inline-block;
+-    background: #eef2f9;
+-    color: #33415e;
+-}
+-#spectateButton { margin-right: 6px; }
+-
+-#startButton:hover, #startButton:active {
+-    top: 0;
+-    transform: translateY(-1px);
+-    background: linear-gradient(135deg, #3d88ff, #6a6af7);
+-    box-shadow: 0 10px 24px rgba(63, 100, 240, 0.45);
+-}
+-#spectateButton:hover, #spectateButton:active,
+-#settingsButton:hover, #settingsButton:active {
+-    top: 0;
+-    background: #e2e8f4;
+-    box-shadow: none;
+-}
+-#startButton:focus-visible, #spectateButton:focus-visible, #settingsButton:focus-visible,
+-#botCount:focus-visible {
+-    outline: 3px solid rgba(47, 124, 246, 0.5);
+-    outline-offset: 2px;
+-}
+-
+-.bots-setting {
+-    display: flex;
+-    align-items: center;
+-    justify-content: space-between;
+-    margin: 6px 0 4px;
+-    padding: 10px 14px;
+-    border-radius: 12px;
+-    background: #f6f8fc;
+-    font-size: 15px;
+-    color: #33415e;
+-}
+-.bots-setting input {
+-    width: 64px;
+-    height: 32px;
+-    margin: 0;
+-    text-align: center;
+-    font-size: 15px;
+-    border: 2px solid #e3e8f2;
+-    border-radius: 8px;
+-    background: #fff;
+-}
+-
+-.last-game {
+-    margin: 4px 0 0;
+-    text-align: center;
+-    font-size: 14px;
+-    color: #5b6b8c;
+-}
+-.last-game:empty { display: none; }
+-
+-#settings h3, #instructions h3 {
+-    margin: 16px 0 6px;
+-    font-size: 13px;
+-    font-weight: 700;
+-    letter-spacing: 1px;
+-    text-transform: uppercase;
+-    color: #8a97b2;
+-}
+-#startMenu #settings ul { margin: 0; padding: 4px 0; }
+-#settings label {
+-    display: inline-flex;
+-    align-items: center;
+-    gap: 6px;
+-    margin: 4px 14px 4px 0;
+-    font-size: 14px;
+-    color: #33415e;
+-    cursor: pointer;
+-}
+-#settings input[type="checkbox"] { accent-color: #2f7cf6; width: 16px; height: 16px; }
+-
+-#startMenu #instructions ul {
+-    margin: 0;
+-    padding: 0 0 0 18px;
+-    color: #5b6b8c;
+-}
+-#instructions li { margin: 4px 0; font-size: 13px; line-height: 1.5; }
+-
+-/* In the game */
+-#status {
+-    top: 14px;
+-    right: 14px;
+-    min-width: 170px;
+-    padding: 12px 16px 14px;
+-    border-radius: 14px;
+-    background: rgba(18, 24, 44, 0.72);
+-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+-    font-size: 14px;
+-    font-weight: 500;
+-    line-height: 1.6;
+-    text-align: left;
+-}
+-#status .title {
+-    display: block;
+-    margin-bottom: 4px;
+-    font-size: 13px;
+-    font-weight: 700;
+-    letter-spacing: 1.5px;
+-    text-transform: uppercase;
+-    color: #9fb4ff;
+-}
+-#status .me { color: #ffd166; font-size: 14px; font-weight: 700; }
+-
+-.chatbox {
+-    left: 14px;
+-    bottom: 14px;
+-    width: 300px;
+-    height: 220px;
+-    border-radius: 14px;
+-    background: rgba(18, 24, 44, 0.62);
+-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+-    color: #e8ecf7;
+-    overflow: hidden;
+-}
+-.chatbox .chat-list { height: 182px; padding: 8px 10px; }
+-.chatbox .chat-list li { margin: 2px 0; font-size: 13px; }
+-.chatbox .chat-list li.system { color: #b7a6ff; }
+-.chatbox .chat-input {
+-    height: 38px;
+-    padding: 8px 12px;
+-    color: #fff;
+-    border-top: 1px solid rgba(255, 255, 255, 0.12);
+-    background: rgba(255, 255, 255, 0.06);
+-}
+-.chatbox .chat-input::placeholder { color: rgba(255, 255, 255, 0.5); }
+-
+-.minimap {
+-    right: 14px;
+-    bottom: 14px;
+-    border-radius: 14px;
+-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+-}
+-
+-.move-controls {
+-    bottom: 14px;
+-    padding: 8px;
+-    border-radius: 16px;
+-    background: rgba(18, 24, 44, 0.35);
+-    opacity: 1;
+-}
+-.move-controls button {
+-    border-radius: 10px;
+-    background: rgba(255, 255, 255, 0.9);
+-    color: #33415e;
+-    font-weight: 600;
+-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+-}
+-.move-controls button:hover, .move-controls button:focus {
+-    background: #fff;
+-    color: #2f7cf6;
+-}
+-.move-controls .move-action { background: linear-gradient(135deg, #2f7cf6, #5b5bf0); color: #fff; }
+-.move-controls .move-action:hover, .move-controls .move-action:focus { background: linear-gradient(135deg, #3d88ff, #6a6af7); color: #fff; }
++* {
++    font-family: sans-serif;
++    font-size: 14px;
++}
++
++html, body {
++    background-color: #222;
++    overflow: hidden;
++}
++
++html, body, canvas {
++    width: 100%;
++    height: 100%;
++    margin: 0;
++    padding: 0;
++    background: rgba(0, 0, 0, 0.4);
++
++}
++
++div {
++    -webkit-user-select: none; /* webkit (safari, chrome) browsers */
++    -moz-user-select: none; /* mozilla browsers */
++    -khtml-user-select: none; /* webkit (konqueror) browsers */
++    -ms-user-select: none; /* IE10+ */
++}
++
++#split {
++    position: absolute;
++    bottom: 10px;
++    left: 10px;
++    width: 100px;
++    height: 100px;
++    padding: 5px;
++    border: none;
++}
++
++#feed {
++    position: absolute;
++    bottom: 10px;
++    right: 10px;
++    width: 100px;
++    height: 100px;
++    padding: 5px;
++    border: none;
++}
++
++#status {
++    position: absolute;
++    padding: 10px;
++    background: rgba(0, 0, 0, 0.4);
++    color: #FFF;
++    font-size: 16.1px;
++    top: 10px;
++    right: 10px;
++    font-weight: bold;
++    text-align: center;
++}
++
++#status .title {
++    font-size: 25px;
++}
++
++#status .me {
++    color: #FF8888;
++    font-size: 16.1px;
++}
++
++.chatbox {
++    position: absolute;
++    width: 300px;
++    height: 320px;
++    background: rgba(22, 22, 22, 0.7);
++    bottom: 5px;
++    left: 5px;
++    border-radius: 5px;
++    pointer-events: none;
++}
++
++.chatbox .chat-list {
++    padding: 5px;
++    margin: 0;
++    list-style: none;
++    box-sizing: border-box;
++    height: 285px;
++    overflow: hidden;
++}
++
++.chatbox .chat-list li {
++    padding: 2px;
++    margin: 3px;
++}
++
++.chatbox .chat-list li.me b {
++    color: #ea6153;
++}
++
++.chatbox .chat-list li.friend b {
++    color: #2ecc71;
++}
++
++.chatbox .chat-list li.system {
++    color: #9b59b6;
++    font-style: italic;
++}
++
++.chatbox .chat-list li.system:before {
++    content: "» ";
++}
++
++.chatbox .chat-input {
++    pointer-events: all;
++    box-sizing: border-box;
++    width: 100%;
++    padding: 8px;
++    background: transparent;
++    border: none;
++    border-top: 1px solid #DDD;
++    outline: none;
++}
++
++#startMenu {
++    position: relative;
++    margin: auto;
++    margin-top: 100px;
++    width: 350px;
++    padding: 20px;
++    border-radius: 5px;
++    -moz-border-radius: 5px;
++    -webkit-border-radius: 5px;
++    background-color: white;
++    box-sizing: border-box;
++}
++
++#startMenu p {
++    padding: 0;
++    text-align: center;
++    font-size: x-large;
++    font-weight: bold;
++}
++
++#playerNameInput {
++    width: 100%;
++    text-align: center;
++    padding: 10px;
++    border: solid 1px #dcdcdc;
++    transition: box-shadow 0.3s, border 0.3s;
++    box-sizing: border-box;
++    border-radius: 5px;
++    -moz-border-radius: 5px;
++    -webkit-border-radius: 5px;
++    margin-bottom: 10px;
++    outline: none;
++}
++
++#playerNameInput:focus, #playerNameInput.focus {
++    border: solid 1px #CCCCCC;
++    box-shadow: 0 0 3px 1px #DDDDDD;
++}
++
++#startButton, #spectateButton {
++    position: relative;
++    margin: auto;
++    margin-top: 10px;
++    width: 100%;
++    height: 40px;
++    box-sizing: border-box;
++    font-size: large;
++    color: white;
++    text-align: center;
++    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
++    background: #2ecc71;
++    border: 0;
++    border-bottom: 2px solid #28be68;
++    cursor: pointer;
++    -webkit-box-shadow: inset 0 -2px #28be68;
++    box-shadow: inset 0 -2px #28be68;
++    border-radius: 5px;
++    -moz-border-radius: 5px;
++    -webkit-border-radius: 5px;
++    margin-bottom: 10px;
++}
++
++#spectateButton:active, #spectateButton:hover,
++#startButton:active, #startButton:hover {
++    top: 1px;
++    background: #55D88B;
++    outline: none;
++    -webkit-box-shadow: none;
++    box-shadow: none;
++}
++
++#settingsButton {
++    position: relative;
++    margin: auto;
++    margin-top: 10px;
++    width: 100%;
++    height: 40px;
++    box-sizing: border-box;
++    font-size: large;
++    color: white;
++    text-align: center;
++    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
++    background: #2ecc71;
++    border: 0;
++    border-bottom: 2px solid #28be68;
++    cursor: pointer;
++    -webkit-box-shadow: inset 0 -2px #28be68;
++    box-shadow: inset 0 -2px #28be68;
++    border-radius: 5px;
++    -moz-border-radius: 5px;
++    -webkit-border-radius: 5px;
++    margin-bottom: 10px;
++}
++
++#settingsButton:active, #settingsButton:hover {
++    top: 1px;
++    background: #55D88B;
++    outline: none;
++    -webkit-box-shadow: none;
++    box-shadow: none;
++}
++
++#settings, #startMenuWrapper {
++    -webkit-transition: max-height 1s;
++    -moz-transition: max-height 1s;
++    -ms-transition: max-height 1s;
++    -o-transition: max-height 1s;
++    transition: max-height 1s;
++    overflow: hidden;
++}
++
++#settings {
++    max-height: 0;
++}
++
++#startMenu h3 {
++    padding-bottom: 0;
++    margin-bottom: 0;
++}
++
++#startMenu ul {
++    margin: 10px;
++    padding: 10px;
++    margin-top: 0;
++}
++
++#startMenu .input-error {
++    color: red;
++    opacity: 0;
++    font-size : 12px;
++}
++
++#startMenuWrapper {
++    z-index: 2;
++}
++
++#gameAreaWrapper {
++    position: absolute !important;
++    top: 0;
++    left: 0;
++    opacity: 0;
++}
++
++@media only screen  and (min-width : 1224px) {
++#mobile {
++display: none;
++	}
++}
++
++@media only screen  and (max-width : 1224px) {
++#chatbox {
++display: none;
++        }
++}
++
++input [type="image"]:focus{
++ border:none;
++ outline: 1px solid transparent;
++ border-style: none;
++}
++
++*:focus {
++ outline: 1px solid transparent;
++ border-style: none;
++}
++
++/* Dopame OS (new features): minimap, movement buttons, results, computer players. */
++.minimap {
++    position: absolute;
++    right: 10px;
++    bottom: 10px;
++    width: 160px;
++    height: 160px;
++    border-radius: 6px;
++    display: none;
++    z-index: 2;
++}
++.move-controls {
++    position: absolute;
++    left: 50%;
++    bottom: 10px;
++    transform: translateX(-50%);
++    display: grid;
++    grid-template-columns: repeat(3, 40px) 60px 60px;
++    grid-template-rows: repeat(3, 32px);
++    gap: 4px;
++    z-index: 2;
++    opacity: 0.75;
++}
++.move-controls button {
++    font-size: 14px;
++    border: none;
++    border-radius: 6px;
++    background: rgba(0, 0, 0, 0.45);
++    color: #fff;
++    cursor: pointer;
++}
++.move-controls button:hover, .move-controls button:focus { background: rgba(0, 0, 0, 0.7); }
++.move-up { grid-column: 2; grid-row: 1; }
++.move-left { grid-column: 1; grid-row: 2; }
++.move-stop { grid-column: 2; grid-row: 2; }
++.move-right { grid-column: 3; grid-row: 2; }
++.move-down { grid-column: 2; grid-row: 3; }
++.move-action:nth-of-type(6) { grid-column: 4; grid-row: 2; }
++.move-action:nth-of-type(7) { grid-column: 5; grid-row: 2; }
++.player-status {
++    position: absolute;
++    width: 1px;
++    height: 1px;
++    overflow: hidden;
++    clip: rect(0 0 0 0);
++    white-space: nowrap;
++}
++.last-game { margin: 8px 0 0; font-size: 14px; }
++.bots-setting { display: inline-block; margin-top: 8px; font-size: 14px; }
++.bots-setting input { width: 48px; margin-left: 6px; }
++
++/* Dopame OS: a cleaner look. Only colours, spacing and shapes change; every control
++   keeps its id, name and place in the page. */
++* {
++    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
++}
++
++html, body { background: #0f1424; }
++
++#startMenuWrapper {
++    position: fixed;
++    inset: 0;
++    overflow-y: auto;
++    background:
++        radial-gradient(circle at 12% 20%, rgba(255, 99, 132, 0.55) 0 70px, transparent 71px),
++        radial-gradient(circle at 85% 18%, rgba(54, 162, 235, 0.55) 0 110px, transparent 111px),
++        radial-gradient(circle at 78% 82%, rgba(75, 214, 140, 0.5) 0 150px, transparent 151px),
++        radial-gradient(circle at 18% 85%, rgba(255, 196, 61, 0.5) 0 45px, transparent 46px),
++        radial-gradient(circle at 40% 60%, rgba(160, 110, 255, 0.45) 0 22px, transparent 23px),
++        radial-gradient(circle at 62% 35%, rgba(255, 140, 70, 0.5) 0 14px, transparent 15px),
++        linear-gradient(160deg, #141a33 0%, #1d2547 55%, #121a30 100%);
++}
++
++#startMenu {
++    margin-top: 6vh;
++    margin-bottom: 40px;
++    width: 380px;
++    padding: 30px 30px 24px;
++    border-radius: 20px;
++    background: rgba(255, 255, 255, 0.97);
++    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
++    color: #1f2a44;
++}
++
++#startMenu > p:first-child {
++    margin: 0 0 20px;
++    font-size: 34px;
++    font-weight: 800;
++    letter-spacing: 0.5px;
++    color: #1f2a44;
++}
++
++#startMenu > p:first-child::before {
++    content: "";
++    display: block;
++    width: 56px;
++    height: 56px;
++    margin: 0 auto 14px;
++    border-radius: 50%;
++    background: radial-gradient(circle at 35% 30%, #a8e6ff, #2f7cf6 65%, #1d4fb8);
++    box-shadow: 40px 24px 0 -18px #ff6b8a, -38px 22px 0 -22px #4bd68c, 0 10px 20px rgba(47, 124, 246, 0.35);
++}
++
++#playerNameInput {
++    height: 48px;
++    font-size: 16px;
++    border: 2px solid #e3e8f2;
++    border-radius: 12px;
++    background: #f6f8fc;
++    margin-bottom: 2px;
++}
++
++#playerNameInput:focus, #playerNameInput.focus {
++    border: 2px solid #2f7cf6;
++    background: #fff;
++    box-shadow: 0 0 0 4px rgba(47, 124, 246, 0.15);
++}
++
++#startMenu .input-error { display: block; text-align: center; min-height: 18px; }
++#startMenu > br { display: none; }
++
++#startButton, #spectateButton, #settingsButton {
++    top: 0;
++    height: 48px;
++    margin: 0 0 10px;
++    font-size: 17px;
++    font-weight: 600;
++    border: 0;
++    border-radius: 12px;
++    -webkit-box-shadow: none;
++    box-shadow: none;
++    text-shadow: none;
++    transition: transform 0.12s, box-shadow 0.12s, background 0.12s;
++}
++
++#startButton {
++    background: linear-gradient(135deg, #2f7cf6, #5b5bf0);
++    color: #fff;
++    box-shadow: 0 8px 20px rgba(63, 100, 240, 0.35);
++}
++
++#spectateButton, #settingsButton {
++    width: calc(50% - 5px);
++    display: inline-block;
++    background: #eef2f9;
++    color: #33415e;
++}
++#spectateButton { margin-right: 6px; }
++
++#startButton:hover, #startButton:active {
++    top: 0;
++    transform: translateY(-1px);
++    background: linear-gradient(135deg, #3d88ff, #6a6af7);
++    box-shadow: 0 10px 24px rgba(63, 100, 240, 0.45);
++}
++#spectateButton:hover, #spectateButton:active,
++#settingsButton:hover, #settingsButton:active {
++    top: 0;
++    background: #e2e8f4;
++    box-shadow: none;
++}
++#startButton:focus-visible, #spectateButton:focus-visible, #settingsButton:focus-visible,
++#botCount:focus-visible {
++    outline: 3px solid rgba(47, 124, 246, 0.5);
++    outline-offset: 2px;
++}
++
++.bots-setting {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    margin: 6px 0 4px;
++    padding: 10px 14px;
++    border-radius: 12px;
++    background: #f6f8fc;
++    font-size: 15px;
++    color: #33415e;
++}
++.bots-setting input {
++    width: 64px;
++    height: 32px;
++    margin: 0;
++    text-align: center;
++    font-size: 15px;
++    border: 2px solid #e3e8f2;
++    border-radius: 8px;
++    background: #fff;
++}
++
++.last-game {
++    margin: 4px 0 0;
++    text-align: center;
++    font-size: 14px;
++    color: #5b6b8c;
++}
++.last-game:empty { display: none; }
++
++#settings h3, #instructions h3 {
++    margin: 16px 0 6px;
++    font-size: 13px;
++    font-weight: 700;
++    letter-spacing: 1px;
++    text-transform: uppercase;
++    color: #8a97b2;
++}
++#startMenu #settings ul { margin: 0; padding: 4px 0; }
++#settings label {
++    display: inline-flex;
++    align-items: center;
++    gap: 6px;
++    margin: 4px 14px 4px 0;
++    font-size: 14px;
++    color: #33415e;
++    cursor: pointer;
++}
++#settings input[type="checkbox"] { accent-color: #2f7cf6; width: 16px; height: 16px; }
++
++#startMenu #instructions ul {
++    margin: 0;
++    padding: 0 0 0 18px;
++    color: #5b6b8c;
++}
++#instructions li { margin: 4px 0; font-size: 13px; line-height: 1.5; }
++
++/* In the game */
++#status {
++    top: 14px;
++    right: 14px;
++    min-width: 170px;
++    padding: 12px 16px 14px;
++    border-radius: 14px;
++    background: rgba(18, 24, 44, 0.72);
++    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
++    font-size: 14px;
++    font-weight: 500;
++    line-height: 1.6;
++    text-align: left;
++}
++#status .title {
++    display: block;
++    margin-bottom: 4px;
++    font-size: 13px;
++    font-weight: 700;
++    letter-spacing: 1.5px;
++    text-transform: uppercase;
++    color: #9fb4ff;
++}
++#status .me { color: #ffd166; font-size: 14px; font-weight: 700; }
++
++.chatbox {
++    left: 14px;
++    bottom: 14px;
++    width: 300px;
++    height: 220px;
++    border-radius: 14px;
++    background: rgba(18, 24, 44, 0.62);
++    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
++    color: #e8ecf7;
++    overflow: hidden;
++}
++.chatbox .chat-list { height: 182px; padding: 8px 10px; }
++.chatbox .chat-list li { margin: 2px 0; font-size: 13px; }
++.chatbox .chat-list li.system { color: #b7a6ff; }
++.chatbox .chat-input {
++    height: 38px;
++    padding: 8px 12px;
++    color: #fff;
++    border-top: 1px solid rgba(255, 255, 255, 0.12);
++    background: rgba(255, 255, 255, 0.06);
++}
++.chatbox .chat-input::placeholder { color: rgba(255, 255, 255, 0.5); }
++
++.minimap {
++    right: 14px;
++    bottom: 14px;
++    border-radius: 14px;
++    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
++}
++
++.move-controls {
++    bottom: 14px;
++    padding: 8px;
++    border-radius: 16px;
++    background: rgba(18, 24, 44, 0.35);
++    opacity: 1;
++}
++.move-controls button {
++    border-radius: 10px;
++    background: rgba(255, 255, 255, 0.9);
++    color: #33415e;
++    font-weight: 600;
++    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
++}
++.move-controls button:hover, .move-controls button:focus {
++    background: #fff;
++    color: #2f7cf6;
++}
++.move-controls .move-action { background: linear-gradient(135deg, #2f7cf6, #5b5bf0); color: #fff; }
++.move-controls .move-action:hover, .move-controls .move-action:focus { background: linear-gradient(135deg, #3d88ff, #6a6af7); color: #fff; }
++
++/* Dopame OS: no empty line under the leaderboard title; a lighter chat box. */
++#status .title + br { display: none; }
++.chatbox { background: rgba(18, 24, 44, 0.45); }
++.chatbox .chat-list li { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
+diff --git a/src/server/map/player.js b/src/server/map/player.js
+index f9ca659..8677dde 100644
+--- a/src/server/map/player.js
++++ b/src/server/map/player.js
+@@ -1,350 +1,352 @@
+-"use strict";
+-
+-const util = require('../lib/util');
+-const sat = require('sat');
+-const gameLogic = require('../game-logic');
+-
+-const MIN_SPEED = 6.25;
+-const SPLIT_CELL_SPEED = 20;
+-const SPEED_DECREMENT = 0.5;
+-const MIN_DISTANCE = 50;
+-const PUSHING_AWAY_SPEED = 1.1;
+-const MERGE_TIMER = 15;
+-
+-class Cell {
+-    constructor(x, y, mass, speed) {
+-        this.x = x;
+-        this.y = y;
+-        this.mass = mass;
+-        this.radius = util.massToRadius(mass);
+-        this.speed = speed;
+-    }
+-
+-    setMass(mass) {
+-        this.mass = mass;
+-        this.recalculateRadius();
+-    }
+-
+-    addMass(mass) {
+-        this.setMass(this.mass + mass);
+-    }
+-
+-    recalculateRadius() {
+-        this.radius = util.massToRadius(this.mass);
+-    }
+-
+-    toCircle() {
+-        return new sat.Circle(new sat.Vector(this.x, this.y), this.radius);
+-    }
+-
+-    move(playerX, playerY, playerTarget, slowBase, initMassLog) {
+-        var target = {
+-            x: playerX - this.x + playerTarget.x,
+-            y: playerY - this.y + playerTarget.y
+-        };
+-        var dist = Math.hypot(target.y, target.x)
+-        var deg = Math.atan2(target.y, target.x);
+-        var slowDown = 1;
+-        if (this.speed <= MIN_SPEED) {
+-            slowDown = util.mathLog(this.mass, slowBase) - initMassLog + 1;
+-        }
+-
+-        var deltaY = this.speed * Math.sin(deg) / slowDown;
+-        var deltaX = this.speed * Math.cos(deg) / slowDown;
+-
+-        if (this.speed > MIN_SPEED) {
+-            this.speed -= SPEED_DECREMENT;
+-        }
+-        if (dist < (MIN_DISTANCE + this.radius)) {
+-            deltaY *= dist / (MIN_DISTANCE + this.radius);
+-            deltaX *= dist / (MIN_DISTANCE + this.radius);
+-        }
+-
+-        if (!isNaN(deltaY)) {
+-            this.y += deltaY;
+-        }
+-        if (!isNaN(deltaX)) {
+-            this.x += deltaX;
+-        }
+-    }
+-
+-    // 0: nothing happened
+-    // 1: A ate B
+-    // 2: B ate A
+-    static checkWhoAteWho(cellA, cellB) {
+-        if (!cellA || !cellB) return 0;
+-        let response = new sat.Response();
+-        let colliding = sat.testCircleCircle(cellA.toCircle(), cellB.toCircle(), response);
+-        if (!colliding) return 0;
+-        if (response.bInA) return 1;
+-        if (response.aInB) return 2;
+-        return 0;
+-    }
+-}
+-
+-exports.Player = class {
+-    constructor(id) {
+-        this.id = id;
+-        this.hue = Math.round(Math.random() * 360);
+-        this.name = null;
+-        this.admin = false;
+-        this.screenWidth = null;
+-        this.screenHeight = null;
+-        this.timeToMerge = null;
+-        this.setLastHeartbeat();
+-    }
+-
+-    /* Initalizes things that change with every respawn */
+-    init(position, defaultPlayerMass) {
+-        this.cells = [new Cell(position.x, position.y, defaultPlayerMass, MIN_SPEED)];
+-        this.massTotal = defaultPlayerMass;
+-        this.x = position.x;
+-        this.y = position.y;
+-        this.target = {
+-            x: 0,
+-            y: 0
+-        };
+-    }
+-
+-    clientProvidedData(playerData) {
+-        this.name = playerData.name;
+-        this.screenWidth = playerData.screenWidth;
+-        this.screenHeight = playerData.screenHeight;
+-        this.setLastHeartbeat();
+-    }
+-
+-    setLastHeartbeat() {
+-        this.lastHeartbeat = Date.now();
+-    }
+-
+-    setLastSplit() {
+-        this.timeToMerge = Date.now() + 1000 * MERGE_TIMER;
+-    }
+-
+-    loseMassIfNeeded(massLossRate, defaultPlayerMass, minMassLoss) {
+-        for (let i in this.cells) {
+-            if (this.cells[i].mass * (1 - (massLossRate / 1000)) > defaultPlayerMass && this.massTotal > minMassLoss) {
+-                var massLoss = this.cells[i].mass * (massLossRate / 1000);
+-                this.changeCellMass(i, -massLoss);
+-            }
+-        }
+-    }
+-
+-    changeCellMass(cellIndex, massDifference) {
+-        this.cells[cellIndex].addMass(massDifference)
+-        this.massTotal += massDifference;
+-    }
+-
+-    removeCell(cellIndex) {
+-        this.massTotal -= this.cells[cellIndex].mass;
+-        this.cells.splice(cellIndex, 1);
+-        return this.cells.length === 0;
+-    }
+-
+-
+-    // Splits a cell into multiple cells with identical mass
+-    // Creates n-1 new cells, and lowers the mass of the original cell
+-    // If the resulting cells would be smaller than defaultPlayerMass, creates fewer and bigger cells.
+-    splitCell(cellIndex, maxRequestedPieces, defaultPlayerMass) {
+-        let cellToSplit = this.cells[cellIndex];
+-        let maxAllowedPieces = Math.floor(cellToSplit.mass / defaultPlayerMass); // If we split the cell ino more pieces, they will be too small.
+-        let piecesToCreate = Math.min(maxAllowedPieces, maxRequestedPieces);
+-        if (piecesToCreate === 0) {
+-            return;
+-        }
+-        let newCellsMass = cellToSplit.mass / piecesToCreate;
+-        for (let i = 0; i < piecesToCreate - 1; i++) {
+-            this.cells.push(new Cell(cellToSplit.x, cellToSplit.y, newCellsMass, SPLIT_CELL_SPEED));
+-        }
+-        cellToSplit.setMass(newCellsMass)
+-        this.setLastSplit();
+-    }
+-
+-    // Performs a split resulting from colliding with a virus.
+-    // The player will have the highest possible number of cells.
+-    virusSplit(cellIndexes, maxCells, defaultPlayerMass) {
+-        for (let cellIndex of cellIndexes) {
+-            this.splitCell(cellIndex, maxCells - this.cells.length + 1, defaultPlayerMass);
+-        }
+-    }
+-
+-    // Performs a split initiated by the player.
+-    // Tries to split every cell in half.
+-    userSplit(maxCells, defaultPlayerMass) {
+-        let cellsToCreate;
+-        if (this.cells.length > maxCells / 2) { // Not every cell can be split
+-            cellsToCreate = maxCells - this.cells.length + 1;
+-
+-            this.cells.sort(function (a, b) { // Sort the cells so the biggest ones will be split
+-                return b.mass - a.mass;
+-            });
+-        } else { // Every cell can be split
+-            cellsToCreate = this.cells.length;
+-        }
+-
+-        for (let i = 0; i < cellsToCreate; i++) {
+-            this.splitCell(i, 2, defaultPlayerMass);
+-        }
+-    }
+-
+-    // Loops trough cells, and calls callback with colliding ones
+-    // Passes the colliding cells and their indexes to the callback
+-    // null values are skipped during the iteration and removed at the end
+-    enumerateCollidingCells(callback) {
+-        for (let cellAIndex = 0; cellAIndex < this.cells.length; cellAIndex++) {
+-            let cellA = this.cells[cellAIndex];
+-            if (!cellA) continue; // cell has already been merged
+-
+-            for (let cellBIndex = cellAIndex + 1; cellBIndex < this.cells.length; cellBIndex++) {
+-                let cellB = this.cells[cellBIndex];
+-                if (!cellB) continue;
+-                let colliding = sat.testCircleCircle(cellA.toCircle(), cellB.toCircle());
+-                if (colliding) {
+-                    callback(this.cells, cellAIndex, cellBIndex);
+-                }
+-            }
+-        }
+-
+-        this.cells = util.removeNulls(this.cells);
+-    }
+-
+-    mergeCollidingCells() {
+-        this.enumerateCollidingCells(function (cells, cellAIndex, cellBIndex) {
+-            cells[cellAIndex].addMass(cells[cellBIndex].mass);
+-            cells[cellBIndex] = null;
+-        });
+-    }
+-
+-    pushAwayCollidingCells() {
+-        this.enumerateCollidingCells(function (cells, cellAIndex, cellBIndex) {
+-            let cellA = cells[cellAIndex],
+-                cellB = cells[cellBIndex],
+-                vector = new sat.Vector(cellB.x - cellA.x, cellB.y - cellA.y); // vector pointing from A to B
+-            vector = vector.normalize().scale(PUSHING_AWAY_SPEED, PUSHING_AWAY_SPEED);
+-            if (vector.len() == 0) { // The two cells are perfectly on the top of each other
+-                vector = new sat.Vector(0, 1);
+-            }
+-
+-            cellA.x -= vector.x;
+-            cellA.y -= vector.y;
+-
+-            cellB.x += vector.x;
+-            cellB.y += vector.y;
+-        });
+-    }
+-
+-    move(slowBase, gameWidth, gameHeight, initMassLog) {
+-        if (this.cells.length > 1) {
+-            if (this.timeToMerge < Date.now()) {
+-                this.mergeCollidingCells();
+-            } else {
+-                this.pushAwayCollidingCells();
+-            }
+-        }
+-
+-        let xSum = 0, ySum = 0;
+-        for (let i = 0; i < this.cells.length; i++) {
+-            let cell = this.cells[i];
+-            cell.move(this.x, this.y, this.target, slowBase, initMassLog);
+-            gameLogic.adjustForBoundaries(cell, cell.radius/3, 0, gameWidth, gameHeight);
+-
+-            xSum += cell.x;
+-            ySum += cell.y;
+-        }
+-        this.x = xSum / this.cells.length;
+-        this.y = ySum / this.cells.length;
+-    }
+-
+-    // Calls `callback` if any of the two cells ate the other.
+-    static checkForCollisions(playerA, playerB, playerAIndex, playerBIndex, callback) {
+-        for (let cellAIndex in playerA.cells) {
+-            for (let cellBIndex in playerB.cells) {
+-                let cellA = playerA.cells[cellAIndex];
+-                let cellB = playerB.cells[cellBIndex];
+-
+-                let cellAData = { playerIndex: playerAIndex, cellIndex: cellAIndex };
+-                let cellBData = { playerIndex: playerBIndex, cellIndex: cellBIndex };
+-
+-                let whoAteWho = Cell.checkWhoAteWho(cellA, cellB);
+-
+-                if (whoAteWho == 1) {
+-                    callback(cellBData, cellAData);
+-                } else if (whoAteWho == 2) {
+-                    callback(cellAData, cellBData);
+-                }
+-            }
+-        }
+-    }
+-}
+-exports.PlayerManager = class {
+-    constructor() {
+-        this.data = [];
+-    }
+-
+-    pushNew(player) {
+-        this.data.push(player);
+-    }
+-
+-    findIndexByID(id) {
+-        return util.findIndex(this.data, id);
+-    }
+-
+-    removePlayerByID(id) {
+-        let index = this.findIndexByID(id);
+-        if (index > -1) {
+-            this.removePlayerByIndex(index);
+-        }
+-    }
+-
+-    removePlayerByIndex(index) {
+-        this.data.splice(index, 1);
+-    }
+-
+-    shrinkCells(massLossRate, defaultPlayerMass, minMassLoss) {
+-        for (let player of this.data) {
+-            player.loseMassIfNeeded(massLossRate, defaultPlayerMass, minMassLoss);
+-        }
+-    }
+-
+-    removeCell(playerIndex, cellIndex) {
+-        return this.data[playerIndex].removeCell(cellIndex);
+-    }
+-
+-    getCell(playerIndex, cellIndex) {
+-        return this.data[playerIndex].cells[cellIndex]
+-    }
+-
+-    handleCollisions(callback) {
+-        for (let playerAIndex = 0; playerAIndex < this.data.length; playerAIndex++) {
+-            for (let playerBIndex = playerAIndex + 1; playerBIndex < this.data.length; playerBIndex++) {
+-                exports.Player.checkForCollisions(
+-                    this.data[playerAIndex],
+-                    this.data[playerBIndex],
+-                    playerAIndex,
+-                    playerBIndex,
+-                    callback
+-                );
+-            }
+-        }
+-    }
+-
+-    getTopPlayers() {
+-        this.data.sort(function (a, b) { return b.massTotal - a.massTotal; });
+-        var topPlayers = [];
+-        for (var i = 0; i < Math.min(10, this.data.length); i++) {
+-            topPlayers.push({
+-                id: this.data[i].id,
+-                name: this.data[i].name
+-            });
+-        }
+-        return topPlayers;
+-    }
+-
+-    getTotalMass() {
+-        let result = 0;
+-        for (let player of this.data) {
+-            result += player.massTotal;
+-        }
+-        return result;
+-    }
+-}
++"use strict";
++
++const util = require('../lib/util');
++const sat = require('sat');
++const gameLogic = require('../game-logic');
++
++const MIN_SPEED = 6.25;
++const SPLIT_CELL_SPEED = 20;
++const SPEED_DECREMENT = 0.5;
++const MIN_DISTANCE = 50;
++const PUSHING_AWAY_SPEED = 1.1;
++const MERGE_TIMER = 15;
++
++class Cell {
++    constructor(x, y, mass, speed) {
++        this.x = x;
++        this.y = y;
++        this.mass = mass;
++        this.radius = util.massToRadius(mass);
++        this.speed = speed;
++    }
++
++    setMass(mass) {
++        this.mass = mass;
++        this.recalculateRadius();
++    }
++
++    addMass(mass) {
++        this.setMass(this.mass + mass);
++    }
++
++    recalculateRadius() {
++        this.radius = util.massToRadius(this.mass);
++    }
++
++    toCircle() {
++        return new sat.Circle(new sat.Vector(this.x, this.y), this.radius);
++    }
++
++    move(playerX, playerY, playerTarget, slowBase, initMassLog) {
++        var target = {
++            x: playerX - this.x + playerTarget.x,
++            y: playerY - this.y + playerTarget.y
++        };
++        var dist = Math.hypot(target.y, target.x)
++        var deg = Math.atan2(target.y, target.x);
++        var slowDown = 1;
++        if (this.speed <= MIN_SPEED) {
++            slowDown = util.mathLog(this.mass, slowBase) - initMassLog + 1;
++        }
++
++        var deltaY = this.speed * Math.sin(deg) / slowDown;
++        var deltaX = this.speed * Math.cos(deg) / slowDown;
++
++        if (this.speed > MIN_SPEED) {
++            this.speed -= SPEED_DECREMENT;
++        }
++        if (dist < (MIN_DISTANCE + this.radius)) {
++            deltaY *= dist / (MIN_DISTANCE + this.radius);
++            deltaX *= dist / (MIN_DISTANCE + this.radius);
++        }
++
++        if (!isNaN(deltaY)) {
++            this.y += deltaY;
++        }
++        if (!isNaN(deltaX)) {
++            this.x += deltaX;
++        }
++    }
++
++    // 0: nothing happened
++    // 1: A ate B
++    // 2: B ate A
++    static checkWhoAteWho(cellA, cellB) {
++        if (!cellA || !cellB) return 0;
++        let response = new sat.Response();
++        let colliding = sat.testCircleCircle(cellA.toCircle(), cellB.toCircle(), response);
++        if (!colliding) return 0;
++        if (response.bInA) return 1;
++        if (response.aInB) return 2;
++        return 0;
++    }
++}
++
++exports.Player = class {
++    constructor(id) {
++        this.id = id;
++        this.hue = Math.round(Math.random() * 360);
++        this.name = null;
++        this.admin = false;
++        this.screenWidth = null;
++        this.screenHeight = null;
++        this.timeToMerge = null;
++        this.setLastHeartbeat();
++    }
++
++    /* Initalizes things that change with every respawn */
++    init(position, defaultPlayerMass) {
++        this.cells = [new Cell(position.x, position.y, defaultPlayerMass, MIN_SPEED)];
++        this.massTotal = defaultPlayerMass;
++        this.x = position.x;
++        this.y = position.y;
++        this.target = {
++            x: 0,
++            y: 0
++        };
++    }
++
++    clientProvidedData(playerData) {
++        this.name = playerData.name;
++        this.screenWidth = playerData.screenWidth;
++        this.screenHeight = playerData.screenHeight;
++        this.setLastHeartbeat();
++    }
++
++    setLastHeartbeat() {
++        this.lastHeartbeat = Date.now();
++    }
++
++    setLastSplit() {
++        this.timeToMerge = Date.now() + 1000 * MERGE_TIMER;
++    }
++
++    loseMassIfNeeded(massLossRate, defaultPlayerMass, minMassLoss) {
++        for (let i in this.cells) {
++            if (this.cells[i].mass * (1 - (massLossRate / 1000)) > defaultPlayerMass && this.massTotal > minMassLoss) {
++                var massLoss = this.cells[i].mass * (massLossRate / 1000);
++                this.changeCellMass(i, -massLoss);
++            }
++        }
++    }
++
++    changeCellMass(cellIndex, massDifference) {
++        this.cells[cellIndex].addMass(massDifference)
++        this.massTotal += massDifference;
++    }
++
++    removeCell(cellIndex) {
++        this.massTotal -= this.cells[cellIndex].mass;
++        this.cells.splice(cellIndex, 1);
++        return this.cells.length === 0;
++    }
++
++
++    // Splits a cell into multiple cells with identical mass
++    // Creates n-1 new cells, and lowers the mass of the original cell
++    // If the resulting cells would be smaller than defaultPlayerMass, creates fewer and bigger cells.
++    splitCell(cellIndex, maxRequestedPieces, defaultPlayerMass) {
++        let cellToSplit = this.cells[cellIndex];
++        let maxAllowedPieces = Math.floor(cellToSplit.mass / defaultPlayerMass); // If we split the cell ino more pieces, they will be too small.
++        let piecesToCreate = Math.min(maxAllowedPieces, maxRequestedPieces);
++        if (piecesToCreate === 0) {
++            return;
++        }
++        let newCellsMass = cellToSplit.mass / piecesToCreate;
++        for (let i = 0; i < piecesToCreate - 1; i++) {
++            this.cells.push(new Cell(cellToSplit.x, cellToSplit.y, newCellsMass, SPLIT_CELL_SPEED));
++        }
++        cellToSplit.setMass(newCellsMass)
++        this.setLastSplit();
++    }
++
++    // Performs a split resulting from colliding with a virus.
++    // The player will have the highest possible number of cells.
++    virusSplit(cellIndexes, maxCells, defaultPlayerMass) {
++        for (let cellIndex of cellIndexes) {
++            this.splitCell(cellIndex, maxCells - this.cells.length + 1, defaultPlayerMass);
++        }
++    }
++
++    // Performs a split initiated by the player.
++    // Tries to split every cell in half.
++    userSplit(maxCells, defaultPlayerMass) {
++        let cellsToCreate;
++        if (this.cells.length > maxCells / 2) { // Not every cell can be split
++            cellsToCreate = maxCells - this.cells.length + 1;
++
++            this.cells.sort(function (a, b) { // Sort the cells so the biggest ones will be split
++                return b.mass - a.mass;
++            });
++        } else { // Every cell can be split
++            cellsToCreate = this.cells.length;
++        }
++
++        for (let i = 0; i < cellsToCreate; i++) {
++            this.splitCell(i, 2, defaultPlayerMass);
++        }
++    }
++
++    // Loops trough cells, and calls callback with colliding ones
++    // Passes the colliding cells and their indexes to the callback
++    // null values are skipped during the iteration and removed at the end
++    enumerateCollidingCells(callback) {
++        for (let cellAIndex = 0; cellAIndex < this.cells.length; cellAIndex++) {
++            let cellA = this.cells[cellAIndex];
++            if (!cellA) continue; // cell has already been merged
++
++            for (let cellBIndex = cellAIndex + 1; cellBIndex < this.cells.length; cellBIndex++) {
++                let cellB = this.cells[cellBIndex];
++                if (!cellB) continue;
++                let colliding = sat.testCircleCircle(cellA.toCircle(), cellB.toCircle());
++                if (colliding) {
++                    callback(this.cells, cellAIndex, cellBIndex);
++                }
++            }
++        }
++
++        this.cells = util.removeNulls(this.cells);
++    }
++
++    mergeCollidingCells() {
++        this.enumerateCollidingCells(function (cells, cellAIndex, cellBIndex) {
++            cells[cellAIndex].addMass(cells[cellBIndex].mass);
++            cells[cellBIndex] = null;
++        });
++    }
++
++    pushAwayCollidingCells() {
++        this.enumerateCollidingCells(function (cells, cellAIndex, cellBIndex) {
++            let cellA = cells[cellAIndex],
++                cellB = cells[cellBIndex],
++                vector = new sat.Vector(cellB.x - cellA.x, cellB.y - cellA.y); // vector pointing from A to B
++            vector = vector.normalize().scale(PUSHING_AWAY_SPEED, PUSHING_AWAY_SPEED);
++            if (vector.len() == 0) { // The two cells are perfectly on the top of each other
++                vector = new sat.Vector(0, 1);
++            }
++
++            cellA.x -= vector.x;
++            cellA.y -= vector.y;
++
++            cellB.x += vector.x;
++            cellB.y += vector.y;
++        });
++    }
++
++    move(slowBase, gameWidth, gameHeight, initMassLog) {
++        if (this.cells.length > 1) {
++            if (this.timeToMerge < Date.now()) {
++                this.mergeCollidingCells();
++            } else {
++                this.pushAwayCollidingCells();
++            }
++        }
++
++        let xSum = 0, ySum = 0;
++        for (let i = 0; i < this.cells.length; i++) {
++            let cell = this.cells[i];
++            cell.move(this.x, this.y, this.target, slowBase, initMassLog);
++            // Dopame OS: keep the whole cell inside the world, so it touches the wall as a round
++            // ball instead of being cut flat (upstream let two thirds of it go past the edge).
++            gameLogic.adjustForBoundaries(cell, cell.radius, 0, gameWidth, gameHeight);
++
++            xSum += cell.x;
++            ySum += cell.y;
++        }
++        this.x = xSum / this.cells.length;
++        this.y = ySum / this.cells.length;
++    }
++
++    // Calls `callback` if any of the two cells ate the other.
++    static checkForCollisions(playerA, playerB, playerAIndex, playerBIndex, callback) {
++        for (let cellAIndex in playerA.cells) {
++            for (let cellBIndex in playerB.cells) {
++                let cellA = playerA.cells[cellAIndex];
++                let cellB = playerB.cells[cellBIndex];
++
++                let cellAData = { playerIndex: playerAIndex, cellIndex: cellAIndex };
++                let cellBData = { playerIndex: playerBIndex, cellIndex: cellBIndex };
++
++                let whoAteWho = Cell.checkWhoAteWho(cellA, cellB);
++
++                if (whoAteWho == 1) {
++                    callback(cellBData, cellAData);
++                } else if (whoAteWho == 2) {
++                    callback(cellAData, cellBData);
++                }
++            }
++        }
++    }
++}
++exports.PlayerManager = class {
++    constructor() {
++        this.data = [];
++    }
++
++    pushNew(player) {
++        this.data.push(player);
++    }
++
++    findIndexByID(id) {
++        return util.findIndex(this.data, id);
++    }
++
++    removePlayerByID(id) {
++        let index = this.findIndexByID(id);
++        if (index > -1) {
++            this.removePlayerByIndex(index);
++        }
++    }
++
++    removePlayerByIndex(index) {
++        this.data.splice(index, 1);
++    }
++
++    shrinkCells(massLossRate, defaultPlayerMass, minMassLoss) {
++        for (let player of this.data) {
++            player.loseMassIfNeeded(massLossRate, defaultPlayerMass, minMassLoss);
++        }
++    }
++
++    removeCell(playerIndex, cellIndex) {
++        return this.data[playerIndex].removeCell(cellIndex);
++    }
++
++    getCell(playerIndex, cellIndex) {
++        return this.data[playerIndex].cells[cellIndex]
++    }
++
++    handleCollisions(callback) {
++        for (let playerAIndex = 0; playerAIndex < this.data.length; playerAIndex++) {
++            for (let playerBIndex = playerAIndex + 1; playerBIndex < this.data.length; playerBIndex++) {
++                exports.Player.checkForCollisions(
++                    this.data[playerAIndex],
++                    this.data[playerBIndex],
++                    playerAIndex,
++                    playerBIndex,
++                    callback
++                );
++            }
++        }
++    }
++
++    getTopPlayers() {
++        this.data.sort(function (a, b) { return b.massTotal - a.massTotal; });
++        var topPlayers = [];
++        for (var i = 0; i < Math.min(10, this.data.length); i++) {
++            topPlayers.push({
++                id: this.data[i].id,
++                name: this.data[i].name
++            });
++        }
++        return topPlayers;
++    }
++
++    getTotalMass() {
++        let result = 0;
++        for (let player of this.data) {
++            result += player.massTotal;
++        }
++        return result;
++    }
++}
