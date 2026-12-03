@@ -283,3 +283,54 @@ input [type="image"]:focus{
  outline: 1px solid transparent;
  border-style: none;
 }
+
+/* Dopame OS (new features): minimap, movement buttons, results, computer players. */
+.minimap {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    width: 160px;
+    height: 160px;
+    border-radius: 6px;
+    display: none;
+    z-index: 2;
+}
+.move-controls {
+    position: absolute;
+    left: 50%;
+    bottom: 10px;
+    transform: translateX(-50%);
+    display: grid;
+    grid-template-columns: repeat(3, 40px) 60px 60px;
+    grid-template-rows: repeat(3, 32px);
+    gap: 4px;
+    z-index: 2;
+    opacity: 0.75;
+}
+.move-controls button {
+    font-size: 14px;
+    border: none;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.45);
+    color: #fff;
+    cursor: pointer;
+}
+.move-controls button:hover, .move-controls button:focus { background: rgba(0, 0, 0, 0.7); }
+.move-up { grid-column: 2; grid-row: 1; }
+.move-left { grid-column: 1; grid-row: 2; }
+.move-stop { grid-column: 2; grid-row: 2; }
+.move-right { grid-column: 3; grid-row: 2; }
+.move-down { grid-column: 2; grid-row: 3; }
+.move-action:nth-of-type(6) { grid-column: 4; grid-row: 2; }
+.move-action:nth-of-type(7) { grid-column: 5; grid-row: 2; }
+.player-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+.last-game { margin: 8px 0 0; font-size: 14px; }
+.bots-setting { display: inline-block; margin-top: 8px; font-size: 14px; }
+.bots-setting input { width: 48px; margin-left: 6px; }

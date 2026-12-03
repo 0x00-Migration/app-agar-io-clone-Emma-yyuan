@@ -23,6 +23,19 @@
            <input type="image" id="feed" class="feed" src="img/feed.png" alt="Feed" aria-label="Feed">
         </div>
         <canvas tabindex="1" id="cvs" role="img" aria-label="Game area"></canvas>
+        <!-- Dopame OS (new feature): minimap of the whole world. -->
+        <canvas id="minimap" class="minimap" width="160" height="160" role="img" aria-label="Minimap"></canvas>
+        <!-- Dopame OS (new feature): move without a mouse (buttons, or W A S D / arrow keys). -->
+        <div id="moveControls" class="move-controls" role="group" aria-label="Movement">
+            <button type="button" class="move-up" data-move="up" aria-label="Move up">▲</button>
+            <button type="button" class="move-left" data-move="left" aria-label="Move left">◀</button>
+            <button type="button" class="move-stop" data-move="stop" aria-label="Stop">■</button>
+            <button type="button" class="move-right" data-move="right" aria-label="Move right">▶</button>
+            <button type="button" class="move-down" data-move="down" aria-label="Move down">▼</button>
+            <button type="button" class="move-action" data-move="split" aria-label="Split">Split</button>
+            <button type="button" class="move-action" data-move="feed" aria-label="Feed">Feed</button>
+        </div>
+        <p id="playerStatus" class="player-status" role="status" aria-live="off"></p>
     </div>
     <div id="startMenuWrapper">
         <div id="startMenu" role="dialog" aria-label="Open Agar start menu">
@@ -34,6 +47,12 @@
             <button id="spectateButton" type="button">Spectate</button>
             <button id="settingsButton" type="button" aria-expanded="false" aria-controls="settings">Settings</button>
             <br />
+            <!-- Dopame OS (new feature): results of the last game and the best one. -->
+            <p id="lastGame" class="last-game" role="status" aria-live="polite"></p>
+            <!-- Dopame OS (new feature): computer players. -->
+            <label class="bots-setting">Computer players
+                <input id="botCount" type="number" min="0" max="8" step="1" value="0" aria-label="Computer players" />
+            </label>
             <div id="settings" role="group" aria-label="Settings">
                 <h3>Settings</h3>
                 <ul>
@@ -44,6 +63,8 @@
                     <br />
                     <label><input id="roundFood" type="checkbox" checked>Rounded food</label>
                     <label><input id="darkMode" type="checkbox">Toggle Dark Mode</label>
+                    <br />
+                    <label><input id="showMinimap" type="checkbox" checked>Show minimap</label>
                 </ul>
             </div>
             <div id="instructions">

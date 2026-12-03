@@ -1,0 +1,629 @@
+From ac65da44ed2f2c717d9040596b9893342bae84e3 Mon Sep 17 00:00:00 2001
+From: Emma-yyuan <yyuantim@163.com>
+Date: Thu, 3 Dec 2026 16:25:50 +0800
+Subject: [PATCH 7/8] Dopame (new features): computer players, results and best
+ score, minimap, movement buttons
+
+---
+ src/client/css/main.css      |  51 +++++++++
+ src/client/index.html        |  21 ++++
+ src/client/js/app.js         |  10 ++
+ src/client/js/chat-client.js |   5 +
+ src/client/js/features.js    | 215 +++++++++++++++++++++++++++++++++++
+ src/client/js/settings.js    |   5 +-
+ src/server/bots.js           | 119 +++++++++++++++++++
+ src/server/server.js         |  17 +++
+ 8 files changed, 441 insertions(+), 2 deletions(-)
+ create mode 100644 src/client/js/features.js
+ create mode 100644 src/server/bots.js
+
+diff --git a/src/client/css/main.css b/src/client/css/main.css
+index 9ef31b9..839fef7 100644
+--- a/src/client/css/main.css
++++ b/src/client/css/main.css
+@@ -283,3 +283,54 @@ input [type="image"]:focus{
+  outline: 1px solid transparent;
+  border-style: none;
+ }
++
++/* Dopame OS (new features): minimap, movement buttons, results, computer players. */
++.minimap {
++    position: absolute;
++    right: 10px;
++    bottom: 10px;
++    width: 160px;
++    height: 160px;
++    border-radius: 6px;
++    display: none;
++    z-index: 2;
++}
++.move-controls {
++    position: absolute;
++    left: 50%;
++    bottom: 10px;
++    transform: translateX(-50%);
++    display: grid;
++    grid-template-columns: repeat(3, 40px) 60px 60px;
++    grid-template-rows: repeat(3, 32px);
++    gap: 4px;
++    z-index: 2;
++    opacity: 0.75;
++}
++.move-controls button {
++    font-size: 14px;
++    border: none;
++    border-radius: 6px;
++    background: rgba(0, 0, 0, 0.45);
++    color: #fff;
++    cursor: pointer;
++}
++.move-controls button:hover, .move-controls button:focus { background: rgba(0, 0, 0, 0.7); }
++.move-up { grid-column: 2; grid-row: 1; }
++.move-left { grid-column: 1; grid-row: 2; }
++.move-stop { grid-column: 2; grid-row: 2; }
++.move-right { grid-column: 3; grid-row: 2; }
++.move-down { grid-column: 2; grid-row: 3; }
++.move-action:nth-of-type(6) { grid-column: 4; grid-row: 2; }
++.move-action:nth-of-type(7) { grid-column: 5; grid-row: 2; }
++.player-status {
++    position: absolute;
++    width: 1px;
++    height: 1px;
++    overflow: hidden;
++    clip: rect(0 0 0 0);
++    white-space: nowrap;
++}
++.last-game { margin: 8px 0 0; font-size: 14px; }
++.bots-setting { display: inline-block; margin-top: 8px; font-size: 14px; }
++.bots-setting input { width: 48px; margin-left: 6px; }
+\ No newline at end of file
+diff --git a/src/client/index.html b/src/client/index.html
+index 505197e..54ffbce 100644
+--- a/src/client/index.html
++++ b/src/client/index.html
+@@ -23,6 +23,19 @@
+            <input type="image" id="feed" class="feed" src="img/feed.png" alt="Feed" aria-label="Feed">
+         </div>
+         <canvas tabindex="1" id="cvs" role="img" aria-label="Game area"></canvas>
++        <!-- Dopame OS (new feature): minimap of the whole world. -->
++        <canvas id="minimap" class="minimap" width="160" height="160" role="img" aria-label="Minimap"></canvas>
++        <!-- Dopame OS (new feature): move without a mouse (buttons, or W A S D / arrow keys). -->
++        <div id="moveControls" class="move-controls" role="group" aria-label="Movement">
++            <button type="button" class="move-up" data-move="up" aria-label="Move up">▲</button>
++            <button type="button" class="move-left" data-move="left" aria-label="Move left">◀</button>
++            <button type="button" class="move-stop" data-move="stop" aria-label="Stop">■</button>
++            <button type="button" class="move-right" data-move="right" aria-label="Move right">▶</button>
++            <button type="button" class="move-down" data-move="down" aria-label="Move down">▼</button>
++            <button type="button" class="move-action" data-move="split" aria-label="Split">Split</button>
++            <button type="button" class="move-action" data-move="feed" aria-label="Feed">Feed</button>
++        </div>
++        <p id="playerStatus" class="player-status" role="status" aria-live="off"></p>
+     </div>
+     <div id="startMenuWrapper">
+         <div id="startMenu" role="dialog" aria-label="Open Agar start menu">
+@@ -34,6 +47,12 @@
+             <button id="spectateButton" type="button">Spectate</button>
+             <button id="settingsButton" type="button" aria-expanded="false" aria-controls="settings">Settings</button>
+             <br />
++            <!-- Dopame OS (new feature): results of the last game and the best one. -->
++            <p id="lastGame" class="last-game" role="status" aria-live="polite"></p>
++            <!-- Dopame OS (new feature): computer players. -->
++            <label class="bots-setting">Computer players
++                <input id="botCount" type="number" min="0" max="8" step="1" value="0" aria-label="Computer players" />
++            </label>
+             <div id="settings" role="group" aria-label="Settings">
+                 <h3>Settings</h3>
+                 <ul>
+@@ -44,6 +63,8 @@
+                     <br />
+                     <label><input id="roundFood" type="checkbox" checked>Rounded food</label>
+                     <label><input id="darkMode" type="checkbox">Toggle Dark Mode</label>
++                    <br />
++                    <label><input id="showMinimap" type="checkbox" checked>Show minimap</label>
+                 </ul>
+             </div>
+             <div id="instructions">
+diff --git a/src/client/js/app.js b/src/client/js/app.js
+index 5614f6d..8048274 100644
+--- a/src/client/js/app.js
++++ b/src/client/js/app.js
+@@ -4,6 +4,7 @@ var ChatClient = require('./chat-client');
+ var Canvas = require('./canvas');
+ var global = require('./global');
+ var gameSettings = require('./settings');
++var features = require('./features');
+ 
+ var playerNameInput = document.getElementById('playerNameInput');
+ var socket;
+@@ -35,6 +36,8 @@ function startGame(type) {
+     if (!global.animLoopHandle)
+         animloop();
+     socket.emit('respawn');
++    features.gameStarted();
++    features.sendBots(socket);
+     window.chat.socket = socket;
+     window.chat.registerFunctions();
+     window.canvas.socket = socket;
+@@ -129,6 +132,7 @@ global.target = target;
+ 
+ window.canvas = new Canvas();
+ window.chat = new ChatClient();
++features.init();
+ 
+ // Dopame OS: the settings checkboxes work and are kept across restarts (see settings.js).
+ gameSettings.init();
+@@ -229,6 +233,8 @@ function setupSocket(socket) {
+         document.getElementById('status').innerHTML = status;
+     });
+ 
++    socket.on('botsCount', features.botsChanged);
++
+     socket.on('serverMSG', function (data) {
+         window.chat.addSystemLine(data);
+     });
+@@ -246,6 +252,7 @@ function setupSocket(socket) {
+             player.hue = playerData.hue;
+             player.massTotal = playerData.massTotal;
+             player.cells = playerData.cells;
++            features.massChanged(playerData.massTotal);
+         }
+         users = userData;
+         foods = foodsList;
+@@ -255,6 +262,7 @@ function setupSocket(socket) {
+ 
+     // Death.
+     socket.on('RIP', function () {
++        features.gameEnded();
+         global.gameStart = false;
+         render.drawErrorMessage('You died!', graph, global.screen);
+         window.setTimeout(() => {
+@@ -370,6 +378,8 @@ function gameLoop() {
+         render.drawCells(cellsToDraw, playerConfig, global.toggleMassState, borders, graph);
+ 
+         socket.emit('0', window.canvas.target); // playerSendTarget "Heartbeat".
++        features.drawMinimap(player, users);
++        features.updateStatus(player);
+     }
+ }
+ 
+diff --git a/src/client/js/chat-client.js b/src/client/js/chat-client.js
+index 2b3ffda..a319d5f 100644
+--- a/src/client/js/chat-client.js
++++ b/src/client/js/chat-client.js
+@@ -49,6 +49,11 @@ class ChatClient {
+             self.toggleRoundFood(args); self.settingsChanged();
+         });
+ 
++        // Dopame OS (new feature): computer players.
++        this.registerCommand('bots', 'Set the number of computer players (0-8), like -bots 3.', function (args) {
++            self.socket.emit('bots', args[0]);
++        });
++
+         this.registerCommand('help', 'Information about the chat commands.', function () {
+             self.printHelp();
+         });
+diff --git a/src/client/js/features.js b/src/client/js/features.js
+new file mode 100644
+index 0000000..ce61570
+--- /dev/null
++++ b/src/client/js/features.js
+@@ -0,0 +1,215 @@
++// Dopame OS: features this version adds to the game.
++//
++//  1. Movement without a mouse: on-screen buttons (Move up / left / right / down,
++//     Stop, Split, Feed). The buttons have names, so the system agent can play by
++//     role and name instead of pixels. Moving the mouse takes over again.
++//  2. Results: when you die the start menu says how big you got and how long you
++//     lasted, next to your best result, which is kept across restarts.
++//  3. Minimap: the whole world in a corner, with you and the players you can see.
++//  4. Computer players: how many bots share the world (0-8), kept across restarts
++//     and sent to the server when you start or change it.
++var global = require('./global');
++
++var BEST_KEY = 'agar.best';
++var BOTS_KEY = 'agar.bots';
++var FAR = 100000; // a target this far away keeps the cell moving in one direction
++
++var current = { maxMass: 0, startedAt: 0 };
++
++function readJson(key, fallback) {
++    try {
++        var value = JSON.parse(window.localStorage.getItem(key));
++        return value === null || value === undefined ? fallback : value;
++    } catch (e) {
++        return fallback;
++    }
++}
++
++function writeJson(key, value) {
++    try {
++        window.localStorage.setItem(key, JSON.stringify(value));
++    } catch (e) { /* ignore */ }
++}
++
++function formatDuration(ms) {
++    var seconds = Math.max(0, Math.round(ms / 1000));
++    var minutes = Math.floor(seconds / 60);
++    seconds = seconds % 60;
++    return minutes + ':' + (seconds < 10 ? '0' : '') + seconds;
++}
++
++// ---- 1. Movement without a mouse -------------------------------------------
++
++var buttonLock = false;
++
++function setDirection(dx, dy) {
++    var canvas = window.canvas;
++    if (!canvas) return;
++    var moving = dx !== 0 || dy !== 0;
++    canvas.directionLock = moving;
++    buttonLock = moving;
++    canvas.target = { x: dx * FAR, y: dy * FAR };
++    global.target = canvas.target;
++    if (global.socket) global.socket.emit('0', canvas.target);
++    canvas.cv.focus();
++}
++
++function act(action) {
++    if (!global.socket || !global.gameStart) return;
++    if (action === 'split') {
++        var sound = document.getElementById('split_cell');
++        if (sound && sound.play) sound.play().catch(function () {});
++        global.socket.emit('2');
++    } else if (action === 'feed') {
++        global.socket.emit('1');
++    }
++}
++
++var MOVES = {
++    up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0], stop: [0, 0],
++};
++
++function initMoveControls() {
++    var panel = document.getElementById('moveControls');
++    if (panel) {
++        panel.addEventListener('click', function (event) {
++            var button = event.target.closest('button[data-move]');
++            if (!button) return;
++            var move = button.getAttribute('data-move');
++            if (MOVES[move]) setDirection(MOVES[move][0], MOVES[move][1]);
++            else act(move);
++        });
++    }
++    // Moving the mouse over the game hands steering back to the mouse.
++    document.getElementById('cvs').addEventListener('mousemove', function () {
++        if (buttonLock && window.canvas) {
++            buttonLock = false;
++            window.canvas.directionLock = false;
++        }
++    });
++}
++
++// ---- 2. Results --------------------------------------------------------------
++
++function showResults(last) {
++    var element = document.getElementById('lastGame');
++    if (!element) return;
++    var best = readJson(BEST_KEY, null);
++    var parts = [];
++    if (last) parts.push('Last game: mass ' + last.mass + ', ' + formatDuration(last.duration) + ' alive.');
++    if (best) parts.push('Best: mass ' + best.mass + ' (' + best.name + ', ' + formatDuration(best.duration) + ').');
++    element.textContent = parts.join(' ');
++}
++
++function gameStarted() {
++    current = { maxMass: 0, startedAt: Date.now() };
++}
++
++function massChanged(mass) {
++    if (mass > current.maxMass) current.maxMass = Math.round(mass);
++}
++
++function gameEnded() {
++    if (!current.startedAt) return;
++    var last = { mass: current.maxMass, duration: Date.now() - current.startedAt, name: global.playerName || '' };
++    var best = readJson(BEST_KEY, null);
++    if (!best || last.mass > best.mass) writeJson(BEST_KEY, last);
++    current = { maxMass: 0, startedAt: 0 };
++    showResults(last);
++}
++
++// ---- 3. Minimap ----------------------------------------------------------------
++
++function drawMinimap(player, users) {
++    var map = document.getElementById('minimap');
++    if (!map) return;
++    var show = document.getElementById('showMinimap');
++    var visible = global.gameStart && (!show || show.checked) && global.game.width > 0;
++    map.style.display = visible ? 'block' : 'none';
++    if (!visible) return;
++    var ctx = map.getContext('2d');
++    var scale = map.width / global.game.width;
++    ctx.clearRect(0, 0, map.width, map.height);
++    ctx.fillStyle = 'rgba(20, 20, 30, 0.85)';
++    ctx.fillRect(0, 0, map.width, map.height);
++    (users || []).forEach(function (user) {
++        ctx.fillStyle = 'hsl(' + user.hue + ', 100%, 50%)';
++        (user.cells || []).forEach(function (cell) {
++            ctx.beginPath();
++            ctx.arc(cell.x * scale, cell.y * scale, Math.max(2, cell.radius * scale), 0, 2 * Math.PI);
++            ctx.fill();
++        });
++    });
++    if (player && typeof player.x === 'number') {
++        ctx.strokeStyle = '#ffffff';
++        ctx.lineWidth = 2;
++        ctx.beginPath();
++        ctx.arc(player.x * scale, player.y * scale, 5, 0, 2 * Math.PI);
++        ctx.stroke();
++    }
++}
++
++// The same state as text, for screen readers and the system agent.
++var lastStatus = 0;
++function updateStatus(player) {
++    var now = Date.now();
++    if (now - lastStatus < 1000) return;
++    lastStatus = now;
++    var element = document.getElementById('playerStatus');
++    if (!element) return;
++    if (!global.gameStart || global.playerType !== 'player' || !player) {
++        element.textContent = '';
++        return;
++    }
++    element.textContent = 'Mass ' + Math.round(player.massTotal || 0) +
++        ', cells ' + ((player.cells && player.cells.length) || 0) +
++        ', position ' + Math.round(player.x) + ', ' + Math.round(player.y) +
++        ' of ' + global.game.width + ' x ' + global.game.height + '.';
++}
++
++// ---- 4. Computer players --------------------------------------------------------
++
++function botInput() {
++    return document.getElementById('botCount');
++}
++
++function initBots() {
++    var input = botInput();
++    if (!input) return;
++    input.value = String(readJson(BOTS_KEY, 0));
++    input.addEventListener('change', function () {
++        var n = Math.max(0, Math.min(8, Math.floor(Number(input.value) || 0)));
++        input.value = String(n);
++        writeJson(BOTS_KEY, n);
++        if (global.socket) global.socket.emit('bots', n);
++    });
++}
++
++function sendBots(socket) {
++    socket.emit('bots', readJson(BOTS_KEY, 0));
++}
++
++function botsChanged(n) {
++    var input = botInput();
++    if (input && Number(input.value) !== n) input.value = String(n);
++    writeJson(BOTS_KEY, n);
++}
++
++function init() {
++    initMoveControls();
++    initBots();
++    showResults(null);
++}
++
++module.exports = {
++    init: init,
++    gameStarted: gameStarted,
++    massChanged: massChanged,
++    gameEnded: gameEnded,
++    drawMinimap: drawMinimap,
++    updateStatus: updateStatus,
++    sendBots: sendBots,
++    botsChanged: botsChanged,
++    setDirection: setDirection,
++    act: act,
++};
+diff --git a/src/client/js/settings.js b/src/client/js/settings.js
+index c4f866f..7a5e1ad 100644
+--- a/src/client/js/settings.js
++++ b/src/client/js/settings.js
+@@ -11,8 +11,8 @@ var SETTINGS_KEY = 'agar.settings';
+ var NAME_KEY = 'agar.playerName';
+ var LIGHT = '#f2fbff', DARK = '#181818';
+ var LINE_LIGHT = '#000000', LINE_DARK = '#ffffff';
+-var IDS = ['visBord', 'showMass', 'continuity', 'roundFood', 'darkMode'];
+-var DEFAULTS = { visBord: false, showMass: false, continuity: false, roundFood: true, darkMode: false };
++var IDS = ['visBord', 'showMass', 'continuity', 'roundFood', 'darkMode', 'showMinimap'];
++var DEFAULTS = { visBord: false, showMass: false, continuity: false, roundFood: true, darkMode: false, showMinimap: true };
+ 
+ function read() {
+     try {
+@@ -45,6 +45,7 @@ function fromGame() {
+         continuity: !!global.continuity,
+         roundFood: !(global.foodSides < 10),
+         darkMode: global.backgroundColor === DARK,
++        showMinimap: !!(document.getElementById('showMinimap') || {}).checked,
+     };
+ }
+ 
+diff --git a/src/server/bots.js b/src/server/bots.js
+new file mode 100644
+index 0000000..a0a679d
+--- /dev/null
++++ b/src/server/bots.js
+@@ -0,0 +1,119 @@
++'use strict';
++// Dopame OS (new feature): computer players.
++//
++// One person alone in the app has nobody to eat or flee from. Bots are ordinary
++// players on the server, without a socket: each tick they head for the nearest
++// food, and run from a nearby player that is big enough to eat them. They show up
++// on the leaderboard like everyone else, can be eaten, and come back after a few
++// seconds. A player chooses how many (0-8) in the start menu or with `-bots N`.
++
++const mapUtils = require('./map/map');
++
++const MAX_BOTS = 8;
++const RESPAWN_DELAY_MS = 3000;
++const DANGER_DISTANCE = 400;
++const NAMES = ['Bot_Ada', 'Bot_Ben', 'Bot_Cleo', 'Bot_Dan', 'Bot_Eve', 'Bot_Finn', 'Bot_Gus', 'Bot_Hana'];
++
++const isBotId = (id) => typeof id === 'string' && id.startsWith('bot-');
++
++class Bots {
++    constructor(map, config, spawnPoint) {
++        this.map = map;
++        this.config = config;
++        this.spawnPoint = spawnPoint;
++        this.wanted = 0;
++        this.nextRespawn = 0;
++        this.sequence = 0;
++    }
++
++    static isBot(player) {
++        return !!player && isBotId(player.id);
++    }
++
++    setCount(count) {
++        const n = Math.max(0, Math.min(MAX_BOTS, Math.floor(Number(count))));
++        if (!Number.isFinite(n)) return this.wanted;
++        this.wanted = n;
++        return this.wanted;
++    }
++
++    current() {
++        return this.map.players.data.filter(Bots.isBot);
++    }
++
++    // Once a second: add missing bots (after a short delay, so an eaten bot does
++    // not reappear at once) and remove extra ones.
++    maintain(now = Date.now()) {
++        const bots = this.current();
++        if (bots.length > this.wanted) {
++            for (const bot of bots.slice(this.wanted)) this.map.players.removePlayerByID(bot.id);
++            return;
++        }
++        if (bots.length < this.wanted && now >= this.nextRespawn) {
++            const used = new Set(bots.map((bot) => bot.name));
++            const name = NAMES.find((candidate) => !used.has(candidate)) || `Bot_${this.sequence}`;
++            const bot = new mapUtils.playerUtils.Player(`bot-${++this.sequence}`);
++            bot.init(this.spawnPoint(), this.config.defaultPlayerMass);
++            bot.clientProvidedData({ name, screenWidth: 1920, screenHeight: 1080 });
++            this.map.players.pushNew(bot);
++            this.nextRespawn = now + RESPAWN_DELAY_MS;
++        }
++    }
++
++    // Every game tick: pick each bot's direction. The target is relative to the
++    // player's centre, as the mouse position is for a person.
++    steer() {
++        const players = this.map.players.data;
++        for (const bot of players) {
++            if (!Bots.isBot(bot) || !bot.cells || !bot.cells.length) continue;
++            bot.setLastHeartbeat();
++            const biggestCell = Math.max(...bot.cells.map((cell) => cell.mass));
++
++            // Run from the closest player that could eat us.
++            let threat = null;
++            let threatDistance = Infinity;
++            for (const other of players) {
++                if (other === bot || !other.cells) continue;
++                for (const cell of other.cells) {
++                    if (cell.mass <= biggestCell * 1.1) continue;
++                    const distance = Math.hypot(cell.x - bot.x, cell.y - bot.y);
++                    if (distance < threatDistance) {
++                        threat = cell;
++                        threatDistance = distance;
++                    }
++                }
++            }
++            if (threat && threatDistance < DANGER_DISTANCE + threat.radius) {
++                bot.target = { x: bot.x - threat.x, y: bot.y - threat.y };
++                continue;
++            }
++
++            // Otherwise chase the closest smaller player in reach, else the closest food.
++            let goal = null;
++            let goalDistance = Infinity;
++            for (const other of players) {
++                if (other === bot || !other.cells) continue;
++                for (const cell of other.cells) {
++                    if (biggestCell <= cell.mass * 1.1) continue;
++                    const distance = Math.hypot(cell.x - bot.x, cell.y - bot.y);
++                    if (distance < DANGER_DISTANCE && distance < goalDistance) {
++                        goal = cell;
++                        goalDistance = distance;
++                    }
++                }
++            }
++            if (!goal) {
++                for (const food of this.map.food.data) {
++                    const distance = Math.hypot(food.x - bot.x, food.y - bot.y);
++                    if (distance < goalDistance) {
++                        goal = food;
++                        goalDistance = distance;
++                    }
++                }
++            }
++            bot.target = goal ? { x: goal.x - bot.x, y: goal.y - bot.y } : { x: 0, y: 0 };
++        }
++    }
++}
++
++module.exports = { Bots, MAX_BOTS };
+diff --git a/src/server/server.js b/src/server/server.js
+index f087668..f8b5586 100644
+--- a/src/server/server.js
++++ b/src/server/server.js
+@@ -14,6 +14,7 @@ const config = require('../../config');
+ const util = require('./lib/util');
+ const mapUtils = require('./map/map');
+ const {getPosition} = require("./lib/entityUtils");
++const { Bots } = require('./bots');
+ 
+ let map = new mapUtils.Map(config);
+ 
+@@ -48,6 +49,10 @@ io.on('connection', function (socket) {
+     }
+ });
+ 
++// Dopame OS (new feature): computer players; AGAR_BOTS sets how many there are at start.
++const bots = new Bots(map, config, () => generateSpawnpoint());
++bots.setCount(process.env.AGAR_BOTS || 0);
++
+ function generateSpawnpoint() {
+     let radius = util.massToRadius(config.defaultPlayerMass);
+     return getPosition(config.newPlayerInitialPosition === 'farthest', radius, map.players.data)
+@@ -213,6 +218,16 @@ const addPlayer = (socket) => {
+     socket.on('2', () => {
+         currentPlayer.userSplit(config.limitSplit, config.defaultPlayerMass);
+     });
++
++    // Dopame OS (new feature): set the number of computer players (0-8).
++    socket.on('bots', (count) => {
++        const before = bots.wanted;
++        const now = bots.setCount(count);
++        socket.emit('botsCount', now);
++        if (now !== before) {
++            io.emit('serverMSG', (currentPlayer.name || 'A player') + ' set computer players to ' + now + '.');
++        }
++    });
+ }
+ 
+ const addSpectator = (socket) => {
+@@ -290,6 +305,7 @@ const tickPlayer = (currentPlayer) => {
+ };
+ 
+ const tickGame = () => {
++    bots.steer();
+     map.players.data.forEach(tickPlayer);
+     map.massFood.move(config.gameWidth, config.gameHeight);
+ 
+@@ -327,6 +343,7 @@ const calculateLeaderboard = () => {
+ }
+ 
+ const gameloop = () => {
++    bots.maintain();
+     if (map.players.data.length > 0) {
+         calculateLeaderboard();
+         map.players.shrinkCells(config.massLossRate, config.defaultPlayerMass, config.minMassLoss);

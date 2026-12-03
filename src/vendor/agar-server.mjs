@@ -32531,7 +32531,7 @@ var require_config = __commonJS(function(exports, module) {
     slowBase: 4.5,
     logChat: 0,
     networkUpdateFactor: 40,
-    maxHeartbeatInterval: 5000,
+    maxHeartbeatInterval: 65000,
     foodUniformDisposition: true,
     newPlayerInitialPosition: "farthest",
     massLossRate: 1,
@@ -33667,6 +33667,111 @@ var require_map = __commonJS(function(exports) {
   };
 });
 
+// src/server/bots.js
+var require_bots = __commonJS(function(exports, module) {
+  var mapUtils = require_map();
+  var MAX_BOTS = 8;
+  var RESPAWN_DELAY_MS = 3000;
+  var DANGER_DISTANCE = 400;
+  var NAMES = ["Bot_Ada", "Bot_Ben", "Bot_Cleo", "Bot_Dan", "Bot_Eve", "Bot_Finn", "Bot_Gus", "Bot_Hana"];
+  var isBotId = (id) => typeof id === "string" && id.startsWith("bot-");
+
+  class Bots {
+    constructor(map, config, spawnPoint) {
+      this.map = map;
+      this.config = config;
+      this.spawnPoint = spawnPoint;
+      this.wanted = 0;
+      this.nextRespawn = 0;
+      this.sequence = 0;
+    }
+    static isBot(player) {
+      return !!player && isBotId(player.id);
+    }
+    setCount(count) {
+      const n = Math.max(0, Math.min(MAX_BOTS, Math.floor(Number(count))));
+      if (!Number.isFinite(n))
+        return this.wanted;
+      this.wanted = n;
+      return this.wanted;
+    }
+    current() {
+      return this.map.players.data.filter(Bots.isBot);
+    }
+    maintain(now = Date.now()) {
+      const bots = this.current();
+      if (bots.length > this.wanted) {
+        for (const bot of bots.slice(this.wanted))
+          this.map.players.removePlayerByID(bot.id);
+        return;
+      }
+      if (bots.length < this.wanted && now >= this.nextRespawn) {
+        const used = new Set(bots.map((bot) => bot.name));
+        const name = NAMES.find((candidate) => !used.has(candidate)) || `Bot_${this.sequence}`;
+        const bot = new mapUtils.playerUtils.Player(`bot-${++this.sequence}`);
+        bot.init(this.spawnPoint(), this.config.defaultPlayerMass);
+        bot.clientProvidedData({ name, screenWidth: 1920, screenHeight: 1080 });
+        this.map.players.pushNew(bot);
+        this.nextRespawn = now + RESPAWN_DELAY_MS;
+      }
+    }
+    steer() {
+      const players = this.map.players.data;
+      for (const bot of players) {
+        if (!Bots.isBot(bot) || !bot.cells || !bot.cells.length)
+          continue;
+        bot.setLastHeartbeat();
+        const biggestCell = Math.max(...bot.cells.map((cell) => cell.mass));
+        let threat = null;
+        let threatDistance = Infinity;
+        for (const other of players) {
+          if (other === bot || !other.cells)
+            continue;
+          for (const cell of other.cells) {
+            if (cell.mass <= biggestCell * 1.1)
+              continue;
+            const distance = Math.hypot(cell.x - bot.x, cell.y - bot.y);
+            if (distance < threatDistance) {
+              threat = cell;
+              threatDistance = distance;
+            }
+          }
+        }
+        if (threat && threatDistance < DANGER_DISTANCE + threat.radius) {
+          bot.target = { x: bot.x - threat.x, y: bot.y - threat.y };
+          continue;
+        }
+        let goal = null;
+        let goalDistance = Infinity;
+        for (const other of players) {
+          if (other === bot || !other.cells)
+            continue;
+          for (const cell of other.cells) {
+            if (biggestCell <= cell.mass * 1.1)
+              continue;
+            const distance = Math.hypot(cell.x - bot.x, cell.y - bot.y);
+            if (distance < DANGER_DISTANCE && distance < goalDistance) {
+              goal = cell;
+              goalDistance = distance;
+            }
+          }
+        }
+        if (!goal) {
+          for (const food of this.map.food.data) {
+            const distance = Math.hypot(food.x - bot.x, food.y - bot.y);
+            if (distance < goalDistance) {
+              goal = food;
+              goalDistance = distance;
+            }
+          }
+        }
+        bot.target = goal ? { x: goal.x - bot.x, y: goal.y - bot.y } : { x: 0, y: 0 };
+      }
+    }
+  }
+  module.exports = { Bots, MAX_BOTS };
+});
+
 // src/server/server.js
 var require_server2 = __commonJS(function() {
   var express = require_express();
@@ -33681,6 +33786,7 @@ var require_server2 = __commonJS(function() {
   var util = require_util();
   var mapUtils = require_map();
   var { getPosition } = require_entityUtils();
+  var { Bots } = require_bots();
   var map = new mapUtils.Map(config);
   var sockets = {};
   var spectators = [];
@@ -33705,6 +33811,8 @@ var require_server2 = __commonJS(function() {
         console.log("Unknown user type, not doing anything.");
     }
   });
+  var bots = new Bots(map, config, () => generateSpawnpoint());
+  bots.setCount(process.env.AGAR_BOTS || 0);
   function generateSpawnpoint() {
     let radius = util.massToRadius(config.defaultPlayerMass);
     return getPosition(config.newPlayerInitialPosition === "farthest", radius, map.players.data);
@@ -33845,6 +33953,14 @@ var require_server2 = __commonJS(function() {
     socket.on("2", () => {
       currentPlayer.userSplit(config.limitSplit, config.defaultPlayerMass);
     });
+    socket.on("bots", (count) => {
+      const before = bots.wanted;
+      const now = bots.setCount(count);
+      socket.emit("botsCount", now);
+      if (now !== before) {
+        io.emit("serverMSG", (currentPlayer.name || "A player") + " set computer players to " + now + ".");
+      }
+    });
   };
   var addSpectator = (socket) => {
     socket.on("gotit", function() {
@@ -33905,6 +34021,7 @@ var require_server2 = __commonJS(function() {
     currentPlayer.virusSplit(cellsToSplit, config.limitSplit, config.defaultPlayerMass);
   };
   var tickGame = () => {
+    bots.steer();
     map.players.data.forEach(tickPlayer);
     map.massFood.move(config.gameWidth, config.gameHeight);
     map.players.handleCollisions(function(gotEaten, eater) {
@@ -33936,6 +34053,7 @@ var require_server2 = __commonJS(function() {
     }
   };
   var gameloop = () => {
+    bots.maintain();
     if (map.players.data.length > 0) {
       calculateLeaderboard();
       map.players.shrinkCells(config.massLossRate, config.defaultPlayerMass, config.minMassLoss);

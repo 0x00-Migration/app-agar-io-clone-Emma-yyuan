@@ -1,7 +1,7 @@
 From 46701218e62dad5853fda13c1a196a6abdb4aea1 Mon Sep 17 00:00:00 2001
 From: Emma-yyuan <yyuantim@163.com>
 Date: Thu, 3 Dec 2026 15:38:27 +0800
-Subject: [PATCH 4/6] Dopame: settings checkboxes work and are kept across
+Subject: [PATCH 4/8] Dopame: settings checkboxes work and are kept across
  restarts, with the last player name
 
 ---

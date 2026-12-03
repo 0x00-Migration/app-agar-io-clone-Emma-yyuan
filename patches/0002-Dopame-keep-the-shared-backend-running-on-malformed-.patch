@@ -1,7 +1,7 @@
 From 44147401d63a194a2fe7febf049de3bac1618b7f Mon Sep 17 00:00:00 2001
 From: Emma-yyuan <yyuantim@163.com>
 Date: Thu, 3 Dec 2026 15:35:43 +0800
-Subject: [PATCH 2/6] Dopame: keep the shared backend running on malformed
+Subject: [PATCH 2/8] Dopame: keep the shared backend running on malformed
  messages and closed sockets
 
 ---
