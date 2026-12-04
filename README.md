@@ -1,6 +1,6 @@
 # Agar.io Clone for Dopame OS
 
-> 状态：迁移进行中（2026-12-03）。核心功能已在 Bun + 浏览器里自测通过（两个窗口同一局、排行榜、聊天），还没有在干净的 Dopame OS 上验收过；验收前会在这里更新结果。
+> 状态：迁移完成，待主办方验收（2026-12-04）。用 acdev 1.2.3 打包通过（`acdev check`、`acdev build`），端到端测试在真实运行时里连续跑两遍全部通过（见下面「端到端测试」）。还没在 Dopame OS 虚拟机里验收：主办方说当前虚拟机镜像和 1.2.3 不兼容，正在处理。
 
 一个多人"吃球"小游戏：用鼠标控制自己的细胞，吃食物和比自己小的玩家来变大。这个仓库把它迁到 Dopame OS 上，作为一个带后端的 Dopame 应用运行：游戏服务器是应用的后端，每个窗口是一个玩家。
 
@@ -96,3 +96,57 @@ acdev build
 ## AI 工具
 
 - Kiro（Claude）：读代码、写补丁、写构建脚本和本说明，人工检查和测试。
+
+## 总管能调用（actions）
+
+`acde.config.jsonc` 里声明了 6 个 action，页面用 `acde:actions` 回答（补丁 `0013`）。它们按玩家用的同一套按钮操作，游戏规则不变。
+
+| action | 做什么 | 只读 |
+|---|---|---|
+| `get_status` | 是否在游戏中、质量、细胞数、位置、排行榜、电脑玩家数 | 是 |
+| `join_game` | 用某个名字进入游戏 | |
+| `move` | 一直向上/下/左/右走，或停下 | |
+| `split` | 分裂（同空格键） | |
+| `feed` | 喷出一点质量（同 W 键） | |
+| `set_computer_players` | 设置电脑玩家 0-8 个 | |
+
+验证：
+
+```sh
+acdev action agar-io-clone join_game '{"name":"Agent"}'
+acdev action agar-io-clone move '{"direction":"right"}'
+acdev action agar-io-clone get_status
+```
+
+还没进游戏就移动，回答是错误 `not_playing`，并提示先 `join_game`。
+
+## 运行时里发现并修好的问题（补丁 `0012`）
+
+- 运行时里按 Enter 只有 keydown，没有 keypress：原项目用 keypress 处理回车，昵称框回车进不了游戏、聊天发不出去。改成 keydown。
+- 测试工具填数字框只发 input 事件：电脑玩家数改成 input 时也生效。
+- 新功能：开始页的 **Open another window** 再开一个窗口，两个窗口在同一局。单应用测试会话不能开第二个窗口（`apps.open is not supported in this session`），这个测试只在桌面会话里跑。
+
+## 工具版本
+
+按主办方 2026-12-03 的群公告，用 acdev **1.2.3** 稳定版打包和测试。SDK 在项目里（`.acde-sdk/`，`file:./.acde-sdk`），打包不需要联网。
+
+```sh
+acdev check
+acdev build
+acdev test      # 在真实的 acde 运行时里跑端到端测试
+```
+
+## 端到端测试
+
+`e2e/` 里的测试在真实运行时里跑，每个测试都从空的数据目录开始，所以也覆盖第一次启动。本机 Windows 上用 acdev 1.2.3 连续跑两遍，全部通过：
+
+| 测试 | 查什么 |
+|---|---|
+| 进入游戏 | 名字出现在排行榜，方向按钮出现 |
+| 电脑玩家 | 排行榜里出现 Bot_ |
+| 方向按钮 | 点了以后位置变了 |
+| 聊天 | 发出的消息出现在聊天记录里 |
+| 设置 | 勾选后刷新还在 |
+| 总管调用 | join_game、set_computer_players、move、get_status |
+| 总管出错 | 没进游戏时移动返回 not_playing |
+
