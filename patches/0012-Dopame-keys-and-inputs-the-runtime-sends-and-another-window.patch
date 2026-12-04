@@ -1,0 +1,140 @@
+From: Emma-yyuan <yyuantim@163.com>
+Subject: [PATCH] Dopame: Enter works on keydown (no keypress for Enter in the runtime); computer players apply on input; new feature: open another window that joins the same game
+
+---
+diff --git a/src/client/css/main.css b/src/client/css/main.css
+index eefa7e7..91c3427 100644
+--- a/src/client/css/main.css
++++ b/src/client/css/main.css
+@@ -588,3 +588,19 @@ html, body { background: #0f1424; }
+ #status .title + br { display: none; }
+ .chatbox { background: rgba(18, 24, 44, 0.45); }
+ .chatbox .chat-list li { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
++
++/* Dopame OS (new feature): the button that opens a second window. */
++#newWindowButton {
++    width: 100%;
++    height: 44px;
++    margin: 0 0 10px;
++    font-size: 15px;
++    font-weight: 600;
++    border: 2px dashed #c8d2e6;
++    border-radius: 12px;
++    background: transparent;
++    color: #33415e;
++    cursor: pointer;
++}
++#newWindowButton:hover { border-color: #2f7cf6; color: #2f7cf6; }
++#newWindowButton[hidden] { display: none; }
+diff --git a/src/client/index.html b/src/client/index.html
+index 54ffbce..16ea3a1 100644
+--- a/src/client/index.html
++++ b/src/client/index.html
+@@ -46,6 +46,8 @@
+             <button id="startButton" type="button">Play</button>
+             <button id="spectateButton" type="button">Spectate</button>
+             <button id="settingsButton" type="button" aria-expanded="false" aria-controls="settings">Settings</button>
++            <!-- Dopame OS (new feature): a second window of the app joins the same game. -->
++            <button id="newWindowButton" type="button" hidden>Open another window</button>
+             <br />
+             <!-- Dopame OS (new feature): results of the last game and the best one. -->
+             <p id="lastGame" class="last-game" role="status" aria-live="polite"></p>
+diff --git a/src/client/js/app.js b/src/client/js/app.js
+index a40a872..4a1db4d 100644
+--- a/src/client/js/app.js
++++ b/src/client/js/app.js
+@@ -90,7 +90,9 @@ window.onload = function () {
+         }
+     };
+ 
+-    playerNameInput.addEventListener('keypress', function (e) {
++    // Dopame OS: the runtime sends no keypress for Enter (as the web platform now
++    // prefers), so listen for keydown.
++    playerNameInput.addEventListener('keydown', function (e) {
+         var key = e.which || e.keyCode;
+ 
+         if (key === global.KEY_ENTER) {
+diff --git a/src/client/js/canvas.js b/src/client/js/canvas.js
+index 5929eab..b6a86fd 100644
+--- a/src/client/js/canvas.js
++++ b/src/client/js/canvas.js
+@@ -20,6 +20,10 @@ class Canvas {
+             self.directionUp(event);
+         }, false);
+         this.cv.addEventListener('keydown', this.directionDown, false);
++        // Dopame OS: Enter opens the chat; the runtime sends no keypress for Enter.
++        this.cv.addEventListener('keydown', function (event) {
++            if ((event.which || event.keyCode) === global.KEY_CHAT) document.getElementById('chatInput').focus();
++        }, false);
+         this.cv.addEventListener('touchstart', this.touchInput, false);
+         this.cv.addEventListener('touchmove', this.touchInput, false);
+         this.cv.parent = self;
+diff --git a/src/client/js/chat-client.js b/src/client/js/chat-client.js
+index a319d5f..447f217 100644
+--- a/src/client/js/chat-client.js
++++ b/src/client/js/chat-client.js
+@@ -9,7 +9,8 @@ class ChatClient {
+         var self = this;
+         this.commands = {};
+         var input = document.getElementById('chatInput');
+-        input.addEventListener('keypress', this.sendChat.bind(this));
++        // Dopame OS: keydown, since the runtime sends no keypress for Enter.
++        input.addEventListener('keydown', this.sendChat.bind(this));
+         input.addEventListener('keyup', function(key) {
+             input = document.getElementById('chatInput');
+             key = key.which || key.keyCode;
+diff --git a/src/client/js/features.js b/src/client/js/features.js
+index ce61570..4ffe94a 100644
+--- a/src/client/js/features.js
++++ b/src/client/js/features.js
+@@ -177,12 +177,15 @@ function initBots() {
+     var input = botInput();
+     if (!input) return;
+     input.value = String(readJson(BOTS_KEY, 0));
+-    input.addEventListener('change', function () {
++    // Dopame OS: 'input' as well, so a typed number takes effect without leaving the field.
++    var apply = function () {
+         var n = Math.max(0, Math.min(8, Math.floor(Number(input.value) || 0)));
+         input.value = String(n);
+         writeJson(BOTS_KEY, n);
+         if (global.socket) global.socket.emit('bots', n);
+-    });
++    };
++    input.addEventListener('change', apply);
++    input.addEventListener('input', function () { if (input.value !== '') apply(); });
+ }
+ 
+ function sendBots(socket) {
+@@ -195,9 +198,32 @@ function botsChanged(n) {
+     writeJson(BOTS_KEY, n);
+ }
+ 
++// ---- 5. Another window ------------------------------------------------------------
++
++// Dopame OS (new feature): on Dopame the button opens a second window of this app,
++// which joins the same game through the shared backend (two players on one
++// screen). acde:open only exists in the Dopame runtime, so the button stays hidden
++// in a plain browser. The import is built at run time so webpack leaves it alone.
++function initNewWindow() {
++    var button = document.getElementById('newWindowButton');
++    if (!button) return;
++    var load = new Function('return import("acde:open")');
++    load().then(function (module) {
++        var open = module.open || (module.default && module.default.open);
++        if (typeof open !== 'function') return;
++        button.hidden = false;
++        button.addEventListener('click', function () {
++            open('agar-io-clone').catch(function (error) {
++                console.error('could not open another window', error);
++            });
++        });
++    }, function () { /* not on Dopame: keep the button hidden */ });
++}
++
+ function init() {
+     initMoveControls();
+     initBots();
++    initNewWindow();
+     showResults(null);
+ }
+ 

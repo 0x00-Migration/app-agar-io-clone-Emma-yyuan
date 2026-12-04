@@ -588,3 +588,19 @@ html, body { background: #0f1424; }
 #status .title + br { display: none; }
 .chatbox { background: rgba(18, 24, 44, 0.45); }
 .chatbox .chat-list li { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
+
+/* Dopame OS (new feature): the button that opens a second window. */
+#newWindowButton {
+    width: 100%;
+    height: 44px;
+    margin: 0 0 10px;
+    font-size: 15px;
+    font-weight: 600;
+    border: 2px dashed #c8d2e6;
+    border-radius: 12px;
+    background: transparent;
+    color: #33415e;
+    cursor: pointer;
+}
+#newWindowButton:hover { border-color: #2f7cf6; color: #2f7cf6; }
+#newWindowButton[hidden] { display: none; }

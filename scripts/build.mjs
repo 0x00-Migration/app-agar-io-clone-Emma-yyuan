@@ -9,7 +9,7 @@
 //   bun scripts/build.mjs
 //
 // The outputs are committed, so `acdev build` needs no network and no npm install.
-import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
@@ -67,6 +67,10 @@ run("node", ["build-client.cjs"], work);
 rmSync(join(root, "public"), { recursive: true, force: true });
 cpSync(dist, join(root, "public"), { recursive: true });
 renameSync(join(root, "public", "index.html"), join(root, "index.html"));
+// acdev 1.2.x bundles index.html from the project root and finds public/ files
+// only through paths that start with "/" (public/ is served at the app root).
+const page = join(root, "index.html");
+writeFileSync(page, readFileSync(page, "utf8").replace(/(src|href)="(?:\.\/)?(js|css|img|audio)\//g, '$1="/$2/'));
 
 // 4. The server.
 mkdirSync(join(root, "src", "vendor"), { recursive: true });

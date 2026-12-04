@@ -12,7 +12,8 @@
   "size": [1280, 800],
   // Two windows of the app are two players in the same game.
   "multiple": true,
-  "capabilities": {},
+  // Opens a second window of itself (the "Open another window" button).
+  "capabilities": { "open": ["agar-io-clone"] },
   "optional": [],
   "services": [],
   "requests": [],

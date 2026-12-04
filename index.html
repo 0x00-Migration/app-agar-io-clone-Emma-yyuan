@@ -6,10 +6,10 @@
     <title>Open Agar</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no">
     <!-- CSS -->
-    <link rel="stylesheet" href="css/main.css" />
+    <link rel="stylesheet" href="/css/main.css" />
     <!-- Audio -->
-    <audio id="split_cell" src="audio/split.mp3"></audio>
-    <audio id="spawn_cell" src="audio/spawn.mp3"></audio>
+    <audio id="split_cell" src="/audio/split.mp3"></audio>
+    <audio id="spawn_cell" src="/audio/spawn.mp3"></audio>
 </head>
 <body>
     <div id="gameAreaWrapper">
@@ -19,8 +19,8 @@
             <input id="chatInput" type="text" class="chat-input" placeholder="Chat here..." aria-label="Chat message" maxlength="35" />
         </div>
         <div id="mobile">
-           <input type="image" id="split" class="split" src="img/split.png" alt="Split" aria-label="Split">
-           <input type="image" id="feed" class="feed" src="img/feed.png" alt="Feed" aria-label="Feed">
+           <input type="image" id="split" class="split" src="/img/split.png" alt="Split" aria-label="Split">
+           <input type="image" id="feed" class="feed" src="/img/feed.png" alt="Feed" aria-label="Feed">
         </div>
         <canvas tabindex="1" id="cvs" role="img" aria-label="Game area"></canvas>
         <!-- Dopame OS (new feature): minimap of the whole world. -->
@@ -46,6 +46,8 @@
             <button id="startButton" type="button">Play</button>
             <button id="spectateButton" type="button">Spectate</button>
             <button id="settingsButton" type="button" aria-expanded="false" aria-controls="settings">Settings</button>
+            <!-- Dopame OS (new feature): a second window of the app joins the same game. -->
+            <button id="newWindowButton" type="button" hidden>Open another window</button>
             <br />
             <!-- Dopame OS (new feature): results of the last game and the best one. -->
             <p id="lastGame" class="last-game" role="status" aria-live="polite"></p>
@@ -79,6 +81,6 @@
         </div>
     </div>
     <!-- JS (Dopame OS: no jQuery from a CDN; app.js is self-contained) -->
-    <script src="js/app.js"></script>
+    <script src="/js/app.js"></script>
 </body>
 </html>
