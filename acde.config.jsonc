@@ -14,6 +14,55 @@
   "multiple": true,
   // Opens a second window of itself (the "Open another window" button).
   "capabilities": { "open": ["agar-io-clone"] },
+  // Operations the system agent can ask of the game; the page answers them (patch 0013).
+  "actions": [
+    {
+      "name": "get_status",
+      "description": "The player's state: whether they are playing, mass, number of cells, position in the world, the leaderboard and the number of computer players.",
+      "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+      "annotations": { "readOnly": true }
+    },
+    {
+      "name": "join_game",
+      "description": "Join the game as a player with this name.",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "name": { "type": "string", "description": "1 to 25 letters, digits or _" } },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "move",
+      "description": "Keep moving the player in one direction, or stop.",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "direction": { "type": "string", "enum": ["up", "down", "left", "right", "stop"] } },
+        "required": ["direction"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "split",
+      "description": "Split the player's cells in two (like the Space key).",
+      "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+    },
+    {
+      "name": "feed",
+      "description": "Shoot out a little mass (like the W key).",
+      "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+    },
+    {
+      "name": "set_computer_players",
+      "description": "Set how many computer players are in the game (0 to 8).",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "count": { "type": "integer", "minimum": 0, "maximum": 8 } },
+        "required": ["count"],
+        "additionalProperties": false
+      }
+    }
+  ],
   "optional": [],
   "services": [],
   "requests": [],

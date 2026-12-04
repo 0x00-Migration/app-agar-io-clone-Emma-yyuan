@@ -57,3 +57,31 @@ if (process.env.ACDEV_DESKTOP) test('two windows play in the same game', async (
   await expect(second.getByRole('status', { name: 'Leaderboard' })).toContainText('Emma')
   await expect(app!.getByRole('status', { name: 'Leaderboard' })).toContainText('Tom')
 })
+
+// The actions the system agent calls (acdev action / acde.action).
+test('the agent joins, adds computer players, moves and reads the status', async ({ app, acde }) => {
+  await expect(app!.getByRole('button', { name: 'Play' })).toBeVisible()
+  const before: any = await acde.action('agar-io-clone', 'get_status', {})
+  expect(before.output.playing).toBe(false)
+
+  const joined: any = await acde.action('agar-io-clone', 'join_game', { name: 'Agent' })
+  expect(joined.ok).toBe(true)
+  expect(joined.output.leaderboard).toContain('Agent')
+
+  expect((await acde.action('agar-io-clone', 'set_computer_players', { count: 2 }) as any).ok).toBe(true)
+  await expect(app!.getByRole('status', { name: 'Leaderboard' })).toContainText('Bot_')
+
+  await new Promise((r) => setTimeout(r, 1200))
+  const start: any = await acde.action('agar-io-clone', 'get_status', {})
+  expect((await acde.action('agar-io-clone', 'move', { direction: 'right' }) as any).ok).toBe(true)
+  await new Promise((r) => setTimeout(r, 2000))
+  const moved: any = await acde.action('agar-io-clone', 'get_status', {})
+  expect(moved.output.position.x).toBeGreaterThan(start.output.position.x)
+  expect((await acde.action('agar-io-clone', 'move', { direction: 'stop' }) as any).ok).toBe(true)
+})
+
+test('the agent gets a clear error before joining', async ({ app, acde }) => {
+  await expect(app!.getByRole('button', { name: 'Play' })).toBeVisible()
+  const answer: any = await acde.action('agar-io-clone', 'move', { direction: 'up' }).catch((e: any) => ({ error: { code: 'thrown', message: String(e?.message ?? e) } }))
+  expect(answer.error.code).toBe('not_playing')
+})

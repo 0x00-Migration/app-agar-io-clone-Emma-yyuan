@@ -1,0 +1,590 @@
+From: Emma-yyuan <yyuantim@163.com>
+Subject: [PATCH] Dopame (new feature): actions the system agent can call (get_status, join_game, move, split, feed, set_computer_players)
+
+---
+diff --git a/src/client/js/features.js b/src/client/js/features.js
+index 4ffe94a..44126a4 100644
+--- a/src/client/js/features.js
++++ b/src/client/js/features.js
+@@ -1,241 +1,340 @@
+-// Dopame OS: features this version adds to the game.
+-//
+-//  1. Movement without a mouse: on-screen buttons (Move up / left / right / down,
+-//     Stop, Split, Feed). The buttons have names, so the system agent can play by
+-//     role and name instead of pixels. Moving the mouse takes over again.
+-//  2. Results: when you die the start menu says how big you got and how long you
+-//     lasted, next to your best result, which is kept across restarts.
+-//  3. Minimap: the whole world in a corner, with you and the players you can see.
+-//  4. Computer players: how many bots share the world (0-8), kept across restarts
+-//     and sent to the server when you start or change it.
+-var global = require('./global');
+-
+-var BEST_KEY = 'agar.best';
+-var BOTS_KEY = 'agar.bots';
+-var FAR = 100000; // a target this far away keeps the cell moving in one direction
+-
+-var current = { maxMass: 0, startedAt: 0 };
+-
+-function readJson(key, fallback) {
+-    try {
+-        var value = JSON.parse(window.localStorage.getItem(key));
+-        return value === null || value === undefined ? fallback : value;
+-    } catch (e) {
+-        return fallback;
+-    }
+-}
+-
+-function writeJson(key, value) {
+-    try {
+-        window.localStorage.setItem(key, JSON.stringify(value));
+-    } catch (e) { /* ignore */ }
+-}
+-
+-function formatDuration(ms) {
+-    var seconds = Math.max(0, Math.round(ms / 1000));
+-    var minutes = Math.floor(seconds / 60);
+-    seconds = seconds % 60;
+-    return minutes + ':' + (seconds < 10 ? '0' : '') + seconds;
+-}
+-
+-// ---- 1. Movement without a mouse -------------------------------------------
+-
+-var buttonLock = false;
+-
+-function setDirection(dx, dy) {
+-    var canvas = window.canvas;
+-    if (!canvas) return;
+-    var moving = dx !== 0 || dy !== 0;
+-    canvas.directionLock = moving;
+-    buttonLock = moving;
+-    canvas.target = { x: dx * FAR, y: dy * FAR };
+-    global.target = canvas.target;
+-    if (global.socket) global.socket.emit('0', canvas.target);
+-    canvas.cv.focus();
+-}
+-
+-function act(action) {
+-    if (!global.socket || !global.gameStart) return;
+-    if (action === 'split') {
+-        var sound = document.getElementById('split_cell');
+-        if (sound && sound.play) sound.play().catch(function () {});
+-        global.socket.emit('2');
+-    } else if (action === 'feed') {
+-        global.socket.emit('1');
+-    }
+-}
+-
+-var MOVES = {
+-    up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0], stop: [0, 0],
+-};
+-
+-function initMoveControls() {
+-    var panel = document.getElementById('moveControls');
+-    if (panel) {
+-        panel.addEventListener('click', function (event) {
+-            var button = event.target.closest('button[data-move]');
+-            if (!button) return;
+-            var move = button.getAttribute('data-move');
+-            if (MOVES[move]) setDirection(MOVES[move][0], MOVES[move][1]);
+-            else act(move);
+-        });
+-    }
+-    // Moving the mouse over the game hands steering back to the mouse.
+-    document.getElementById('cvs').addEventListener('mousemove', function () {
+-        if (buttonLock && window.canvas) {
+-            buttonLock = false;
+-            window.canvas.directionLock = false;
+-        }
+-    });
+-}
+-
+-// ---- 2. Results --------------------------------------------------------------
+-
+-function showResults(last) {
+-    var element = document.getElementById('lastGame');
+-    if (!element) return;
+-    var best = readJson(BEST_KEY, null);
+-    var parts = [];
+-    if (last) parts.push('Last game: mass ' + last.mass + ', ' + formatDuration(last.duration) + ' alive.');
+-    if (best) parts.push('Best: mass ' + best.mass + ' (' + best.name + ', ' + formatDuration(best.duration) + ').');
+-    element.textContent = parts.join(' ');
+-}
+-
+-function gameStarted() {
+-    current = { maxMass: 0, startedAt: Date.now() };
+-}
+-
+-function massChanged(mass) {
+-    if (mass > current.maxMass) current.maxMass = Math.round(mass);
+-}
+-
+-function gameEnded() {
+-    if (!current.startedAt) return;
+-    var last = { mass: current.maxMass, duration: Date.now() - current.startedAt, name: global.playerName || '' };
+-    var best = readJson(BEST_KEY, null);
+-    if (!best || last.mass > best.mass) writeJson(BEST_KEY, last);
+-    current = { maxMass: 0, startedAt: 0 };
+-    showResults(last);
+-}
+-
+-// ---- 3. Minimap ----------------------------------------------------------------
+-
+-function drawMinimap(player, users) {
+-    var map = document.getElementById('minimap');
+-    if (!map) return;
+-    var show = document.getElementById('showMinimap');
+-    var visible = global.gameStart && (!show || show.checked) && global.game.width > 0;
+-    map.style.display = visible ? 'block' : 'none';
+-    if (!visible) return;
+-    var ctx = map.getContext('2d');
+-    var scale = map.width / global.game.width;
+-    ctx.clearRect(0, 0, map.width, map.height);
+-    ctx.fillStyle = 'rgba(20, 20, 30, 0.85)';
+-    ctx.fillRect(0, 0, map.width, map.height);
+-    (users || []).forEach(function (user) {
+-        ctx.fillStyle = 'hsl(' + user.hue + ', 100%, 50%)';
+-        (user.cells || []).forEach(function (cell) {
+-            ctx.beginPath();
+-            ctx.arc(cell.x * scale, cell.y * scale, Math.max(2, cell.radius * scale), 0, 2 * Math.PI);
+-            ctx.fill();
+-        });
+-    });
+-    if (player && typeof player.x === 'number') {
+-        ctx.strokeStyle = '#ffffff';
+-        ctx.lineWidth = 2;
+-        ctx.beginPath();
+-        ctx.arc(player.x * scale, player.y * scale, 5, 0, 2 * Math.PI);
+-        ctx.stroke();
+-    }
+-}
+-
+-// The same state as text, for screen readers and the system agent.
+-var lastStatus = 0;
+-function updateStatus(player) {
+-    var now = Date.now();
+-    if (now - lastStatus < 1000) return;
+-    lastStatus = now;
+-    var element = document.getElementById('playerStatus');
+-    if (!element) return;
+-    if (!global.gameStart || global.playerType !== 'player' || !player) {
+-        element.textContent = '';
+-        return;
+-    }
+-    element.textContent = 'Mass ' + Math.round(player.massTotal || 0) +
+-        ', cells ' + ((player.cells && player.cells.length) || 0) +
+-        ', position ' + Math.round(player.x) + ', ' + Math.round(player.y) +
+-        ' of ' + global.game.width + ' x ' + global.game.height + '.';
+-}
+-
+-// ---- 4. Computer players --------------------------------------------------------
+-
+-function botInput() {
+-    return document.getElementById('botCount');
+-}
+-
+-function initBots() {
+-    var input = botInput();
+-    if (!input) return;
+-    input.value = String(readJson(BOTS_KEY, 0));
+-    // Dopame OS: 'input' as well, so a typed number takes effect without leaving the field.
+-    var apply = function () {
+-        var n = Math.max(0, Math.min(8, Math.floor(Number(input.value) || 0)));
+-        input.value = String(n);
+-        writeJson(BOTS_KEY, n);
+-        if (global.socket) global.socket.emit('bots', n);
+-    };
+-    input.addEventListener('change', apply);
+-    input.addEventListener('input', function () { if (input.value !== '') apply(); });
+-}
+-
+-function sendBots(socket) {
+-    socket.emit('bots', readJson(BOTS_KEY, 0));
+-}
+-
+-function botsChanged(n) {
+-    var input = botInput();
+-    if (input && Number(input.value) !== n) input.value = String(n);
+-    writeJson(BOTS_KEY, n);
+-}
+-
+-// ---- 5. Another window ------------------------------------------------------------
+-
+-// Dopame OS (new feature): on Dopame the button opens a second window of this app,
+-// which joins the same game through the shared backend (two players on one
+-// screen). acde:open only exists in the Dopame runtime, so the button stays hidden
+-// in a plain browser. The import is built at run time so webpack leaves it alone.
+-function initNewWindow() {
+-    var button = document.getElementById('newWindowButton');
+-    if (!button) return;
+-    var load = new Function('return import("acde:open")');
+-    load().then(function (module) {
+-        var open = module.open || (module.default && module.default.open);
+-        if (typeof open !== 'function') return;
+-        button.hidden = false;
+-        button.addEventListener('click', function () {
+-            open('agar-io-clone').catch(function (error) {
+-                console.error('could not open another window', error);
+-            });
+-        });
+-    }, function () { /* not on Dopame: keep the button hidden */ });
+-}
+-
+-function init() {
+-    initMoveControls();
+-    initBots();
+-    initNewWindow();
+-    showResults(null);
+-}
+-
+-module.exports = {
+-    init: init,
+-    gameStarted: gameStarted,
+-    massChanged: massChanged,
+-    gameEnded: gameEnded,
+-    drawMinimap: drawMinimap,
+-    updateStatus: updateStatus,
+-    sendBots: sendBots,
+-    botsChanged: botsChanged,
+-    setDirection: setDirection,
+-    act: act,
+-};
++// Dopame OS: features this version adds to the game.
++//
++//  1. Movement without a mouse: on-screen buttons (Move up / left / right / down,
++//     Stop, Split, Feed). The buttons have names, so the system agent can play by
++//     role and name instead of pixels. Moving the mouse takes over again.
++//  2. Results: when you die the start menu says how big you got and how long you
++//     lasted, next to your best result, which is kept across restarts.
++//  3. Minimap: the whole world in a corner, with you and the players you can see.
++//  4. Computer players: how many bots share the world (0-8), kept across restarts
++//     and sent to the server when you start or change it.
++var global = require('./global');
++
++var BEST_KEY = 'agar.best';
++var BOTS_KEY = 'agar.bots';
++var FAR = 100000; // a target this far away keeps the cell moving in one direction
++
++var current = { maxMass: 0, startedAt: 0 };
++
++function readJson(key, fallback) {
++    try {
++        var value = JSON.parse(window.localStorage.getItem(key));
++        return value === null || value === undefined ? fallback : value;
++    } catch (e) {
++        return fallback;
++    }
++}
++
++function writeJson(key, value) {
++    try {
++        window.localStorage.setItem(key, JSON.stringify(value));
++    } catch (e) { /* ignore */ }
++}
++
++function formatDuration(ms) {
++    var seconds = Math.max(0, Math.round(ms / 1000));
++    var minutes = Math.floor(seconds / 60);
++    seconds = seconds % 60;
++    return minutes + ':' + (seconds < 10 ? '0' : '') + seconds;
++}
++
++// ---- 1. Movement without a mouse -------------------------------------------
++
++var buttonLock = false;
++
++function setDirection(dx, dy) {
++    var canvas = window.canvas;
++    if (!canvas) return;
++    var moving = dx !== 0 || dy !== 0;
++    canvas.directionLock = moving;
++    buttonLock = moving;
++    canvas.target = { x: dx * FAR, y: dy * FAR };
++    global.target = canvas.target;
++    if (global.socket) global.socket.emit('0', canvas.target);
++    canvas.cv.focus();
++}
++
++function act(action) {
++    if (!global.socket || !global.gameStart) return;
++    if (action === 'split') {
++        var sound = document.getElementById('split_cell');
++        if (sound && sound.play) sound.play().catch(function () {});
++        global.socket.emit('2');
++    } else if (action === 'feed') {
++        global.socket.emit('1');
++    }
++}
++
++var MOVES = {
++    up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0], stop: [0, 0],
++};
++
++function initMoveControls() {
++    var panel = document.getElementById('moveControls');
++    if (panel) {
++        panel.addEventListener('click', function (event) {
++            var button = event.target.closest('button[data-move]');
++            if (!button) return;
++            var move = button.getAttribute('data-move');
++            if (MOVES[move]) setDirection(MOVES[move][0], MOVES[move][1]);
++            else act(move);
++        });
++    }
++    // Moving the mouse over the game hands steering back to the mouse.
++    document.getElementById('cvs').addEventListener('mousemove', function () {
++        if (buttonLock && window.canvas) {
++            buttonLock = false;
++            window.canvas.directionLock = false;
++        }
++    });
++}
++
++// ---- 2. Results --------------------------------------------------------------
++
++function showResults(last) {
++    var element = document.getElementById('lastGame');
++    if (!element) return;
++    var best = readJson(BEST_KEY, null);
++    var parts = [];
++    if (last) parts.push('Last game: mass ' + last.mass + ', ' + formatDuration(last.duration) + ' alive.');
++    if (best) parts.push('Best: mass ' + best.mass + ' (' + best.name + ', ' + formatDuration(best.duration) + ').');
++    element.textContent = parts.join(' ');
++}
++
++function gameStarted() {
++    current = { maxMass: 0, startedAt: Date.now() };
++}
++
++function massChanged(mass) {
++    if (mass > current.maxMass) current.maxMass = Math.round(mass);
++}
++
++function gameEnded() {
++    if (!current.startedAt) return;
++    var last = { mass: current.maxMass, duration: Date.now() - current.startedAt, name: global.playerName || '' };
++    var best = readJson(BEST_KEY, null);
++    if (!best || last.mass > best.mass) writeJson(BEST_KEY, last);
++    current = { maxMass: 0, startedAt: 0 };
++    showResults(last);
++}
++
++// ---- 3. Minimap ----------------------------------------------------------------
++
++function drawMinimap(player, users) {
++    var map = document.getElementById('minimap');
++    if (!map) return;
++    var show = document.getElementById('showMinimap');
++    var visible = global.gameStart && (!show || show.checked) && global.game.width > 0;
++    map.style.display = visible ? 'block' : 'none';
++    if (!visible) return;
++    var ctx = map.getContext('2d');
++    var scale = map.width / global.game.width;
++    ctx.clearRect(0, 0, map.width, map.height);
++    ctx.fillStyle = 'rgba(20, 20, 30, 0.85)';
++    ctx.fillRect(0, 0, map.width, map.height);
++    (users || []).forEach(function (user) {
++        ctx.fillStyle = 'hsl(' + user.hue + ', 100%, 50%)';
++        (user.cells || []).forEach(function (cell) {
++            ctx.beginPath();
++            ctx.arc(cell.x * scale, cell.y * scale, Math.max(2, cell.radius * scale), 0, 2 * Math.PI);
++            ctx.fill();
++        });
++    });
++    if (player && typeof player.x === 'number') {
++        ctx.strokeStyle = '#ffffff';
++        ctx.lineWidth = 2;
++        ctx.beginPath();
++        ctx.arc(player.x * scale, player.y * scale, 5, 0, 2 * Math.PI);
++        ctx.stroke();
++    }
++}
++
++// The same state as text, for screen readers and the system agent.
++var lastStatus = 0;
++function updateStatus(player) {
++    rememberPlayer(player);
++    var now = Date.now();
++    if (now - lastStatus < 1000) return;
++    lastStatus = now;
++    var element = document.getElementById('playerStatus');
++    if (!element) return;
++    if (!global.gameStart || global.playerType !== 'player' || !player) {
++        element.textContent = '';
++        return;
++    }
++    element.textContent = 'Mass ' + Math.round(player.massTotal || 0) +
++        ', cells ' + ((player.cells && player.cells.length) || 0) +
++        ', position ' + Math.round(player.x) + ', ' + Math.round(player.y) +
++        ' of ' + global.game.width + ' x ' + global.game.height + '.';
++}
++
++// ---- 4. Computer players --------------------------------------------------------
++
++function botInput() {
++    return document.getElementById('botCount');
++}
++
++function initBots() {
++    var input = botInput();
++    if (!input) return;
++    input.value = String(readJson(BOTS_KEY, 0));
++    // Dopame OS: 'input' as well, so a typed number takes effect without leaving the field.
++    var apply = function () {
++        var n = Math.max(0, Math.min(8, Math.floor(Number(input.value) || 0)));
++        input.value = String(n);
++        writeJson(BOTS_KEY, n);
++        if (global.socket) global.socket.emit('bots', n);
++    };
++    input.addEventListener('change', apply);
++    input.addEventListener('input', function () { if (input.value !== '') apply(); });
++}
++
++function sendBots(socket) {
++    socket.emit('bots', readJson(BOTS_KEY, 0));
++}
++
++function botsChanged(n) {
++    var input = botInput();
++    if (input && Number(input.value) !== n) input.value = String(n);
++    writeJson(BOTS_KEY, n);
++}
++
++// ---- 5. Another window ------------------------------------------------------------
++
++// Dopame OS (new feature): on Dopame the button opens a second window of this app,
++// which joins the same game through the shared backend (two players on one
++// screen). acde:open only exists in the Dopame runtime, so the button stays hidden
++// in a plain browser. The import is built at run time so webpack leaves it alone.
++function initNewWindow() {
++    var button = document.getElementById('newWindowButton');
++    if (!button) return;
++    var load = new Function('return import("acde:open")');
++    load().then(function (module) {
++        var open = module.open || (module.default && module.default.open);
++        if (typeof open !== 'function') return;
++        button.hidden = false;
++        button.addEventListener('click', function () {
++            open('agar-io-clone').catch(function (error) {
++                console.error('could not open another window', error);
++            });
++        });
++    }, function () { /* not on Dopame: keep the button hidden */ });
++}
++
++// ---- 6. Actions for the system agent ------------------------------------------------
++
++// Dopame OS (new feature): actions the system agent can call (declared in
++// acde.config.jsonc). They drive the same controls a player uses, so the game
++// rules are unchanged. acde:actions only exists in the Dopame runtime.
++var lastPlayer = null;
++function rememberPlayer(player) { lastPlayer = player; }
++
++function fail(code, message) { return { error: { code: code, message: message } }; }
++
++function leaderboard() {
++    var element = document.getElementById('status');
++    if (!element) return [];
++    return element.innerText.split('\n').map(function (line) { return line.trim(); })
++        .filter(function (line) { return /^\d+\./.test(line); })
++        .map(function (line) { return line.replace(/^\d+\.\s*/, ''); });
++}
++
++function playing() { return !!(global.gameStart && global.playerType === 'player'); }
++
++function status() {
++    var p = lastPlayer;
++    return {
++        playing: playing(),
++        name: p && p.name || null,
++        mass: playing() && p ? Math.round(p.massTotal || 0) : 0,
++        cells: playing() && p && p.cells ? p.cells.length : 0,
++        position: playing() && p ? { x: Math.round(p.x), y: Math.round(p.y) } : null,
++        world: { width: global.game.width, height: global.game.height },
++        leaderboard: leaderboard(),
++        computerPlayers: readJson(BOTS_KEY, 0),
++    };
++}
++
++var actionHandlers = {
++    get_status: function () { return { ok: true, output: status() }; },
++    join_game: function (args) {
++        if (playing()) return fail('already_playing', 'already in the game as ' + status().name);
++        var name = String(args.name || '').trim();
++        if (!/^\w{1,25}$/.test(name)) return fail('invalid_args', 'name must be 1 to 25 letters, digits or _');
++        document.getElementById('playerNameInput').value = name;
++        document.getElementById('startButton').click();
++        return new Promise(function (resolve) {
++            var tries = 0;
++            var timer = setInterval(function () {
++                tries++;
++                if (playing() && leaderboard().indexOf(name) >= 0 || tries > 50) {
++                    clearInterval(timer);
++                    resolve(playing() ? { ok: true, output: status() } : fail('failed', 'could not join the game'));
++                }
++            }, 100);
++        });
++    },
++    move: function (args) {
++        if (!playing()) return fail('not_playing', 'join the game first (join_game)');
++        var direction = String(args.direction || '');
++        if (!MOVES[direction]) return fail('invalid_args', 'direction is up, down, left, right or stop');
++        setDirection(MOVES[direction][0], MOVES[direction][1]);
++        return { ok: true, output: { direction: direction } };
++    },
++    split: function () {
++        if (!playing()) return fail('not_playing', 'join the game first (join_game)');
++        act('split');
++        return { ok: true, output: {} };
++    },
++    feed: function () {
++        if (!playing()) return fail('not_playing', 'join the game first (join_game)');
++        act('feed');
++        return { ok: true, output: {} };
++    },
++    set_computer_players: function (args) {
++        var n = Number(args.count);
++        if (!Number.isInteger(n) || n < 0 || n > 8) return fail('invalid_args', 'count is a whole number from 0 to 8');
++        var input = botInput();
++        input.value = String(n);
++        input.dispatchEvent(new Event('change'));
++        return { ok: true, output: { computerPlayers: n } };
++    },
++};
++
++function initActions() {
++    var load = new Function('return import("acde:actions")');
++    load().then(function (module) {
++        var actions = module.actions || module.default;
++        if (!actions || typeof actions.handle !== 'function') return;
++        Object.keys(actionHandlers).forEach(function (name) {
++            actions.handle(name, function (args) {
++                try {
++                    return actionHandlers[name](args || {});
++                } catch (error) {
++                    return fail('failed', String(error && error.message || error));
++                }
++            });
++        });
++    }, function () { /* not on Dopame */ });
++}
++
++function init() {
++    initMoveControls();
++    initBots();
++    initNewWindow();
++    initActions();
++    showResults(null);
++}
++
++module.exports = {
++    init: init,
++    gameStarted: gameStarted,
++    massChanged: massChanged,
++    gameEnded: gameEnded,
++    drawMinimap: drawMinimap,
++    updateStatus: updateStatus,
++    sendBots: sendBots,
++    botsChanged: botsChanged,
++    setDirection: setDirection,
++    act: act,
++};
