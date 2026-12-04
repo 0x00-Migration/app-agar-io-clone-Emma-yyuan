@@ -126,6 +126,23 @@ acdev action agar-io-clone get_status
 
 还没进游戏就移动，回答是错误 `not_playing`，并提示先 `join_game`。
 
+### 每个动作怎么测（总管评测用）
+
+在刚打开、还在开始页的应用上按顺序调用。
+
+| 顺序 | action | 对应核心功能 | 测试数据 | 预期结果 |
+|---|---|---|---|---|
+| 1 | `get_status` | 查看状态 | `{}` | `playing` 是 `false`，`mass` 和 `cells` 是 `0`，`position` 是 `null` |
+| 2 | `move` | 出错时 | `{"direction":"up"}` | 错误 `not_playing`，提示先 `join_game` |
+| 3 | `join_game` | 1. 输入昵称进入地图 | `{"name":"Agent"}` | `playing` 变成 `true`，`name` 是 `Agent`，`world` 是 `{"width":5000,"height":5000}`，`leaderboard` 里有 `Agent`；画面进入地图 |
+| 4 | `set_computer_players` | 3. 和别的玩家同局（新功能：电脑玩家） | `{"count":2}` | `{"computerPlayers":2}`；几秒内排行榜出现 `Bot_` 开头的名字 |
+| 5 | `move` | 1. 控制细胞移动 | `{"direction":"right"}`（细胞在世界右半边时用 `"left"`） | `{"direction":"right"}`；2 秒后再 `get_status`，`position.x` 变大（用 left 时变小） |
+| 6 | `move` | 1. 停下 | `{"direction":"stop"}` | `{"direction":"stop"}`；细胞停住 |
+| 7 | `get_status` | 2. 吃食物变大、排行榜 | `{}`（等 10 秒左右再调） | `mass` 比加入时大，`leaderboard` 按大小排序 |
+| 8 | `split` | 4. 分裂 | `{}` | `{}`；再 `get_status`，质量到 20 以上时 `cells` 变成 2；不到 20 不分裂（原项目规则），先吃一会儿 |
+| 9 | `feed` | 4. 喷射 | `{}` | `{}`；有细胞质量到 30 以上时，喷出一小团，这个细胞少 20 质量。比 30 小的细胞不喷，这是原项目的规则 |
+
+
 ## 运行时里发现并修好的问题（补丁 `0012`）
 
 - 运行时里按 Enter 只有 keydown，没有 keypress：原项目用 keypress 处理回车，昵称框回车进不了游戏、聊天发不出去。改成 keydown。
@@ -155,4 +172,5 @@ acdev test      # 在真实的 acde 运行时里跑端到端测试
 | 设置 | 勾选后刷新还在 |
 | 总管调用 | join_game、set_computer_players、move、get_status |
 | 总管出错 | 没进游戏时移动返回 not_playing |
+| 动作表 | 按「每个动作怎么测」一步步调用，每步结果都和表里写的一样 |
 

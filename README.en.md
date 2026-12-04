@@ -125,6 +125,23 @@ acdev action agar-io-clone get_status
 
 Moving before joining returns the error `not_playing`, with a hint to call `join_game` first.
 
+### How to test each action (for the system agent's review)
+
+Call them in this order on an app that was just opened and is still on the start page.
+
+| Step | action | Core function | Test data | Expected result |
+|---|---|---|---|---|
+| 1 | `get_status` | state | `{}` | `playing` is `false`, `mass` and `cells` are `0`, `position` is `null` |
+| 2 | `move` | errors | `{"direction":"up"}` | error `not_playing`, with a hint to call `join_game` first |
+| 3 | `join_game` | 1. enter a name and join the map | `{"name":"Agent"}` | `playing` becomes `true`, `name` is `Agent`, `world` is `{"width":5000,"height":5000}`, `leaderboard` has `Agent`; the screen shows the map |
+| 4 | `set_computer_players` | 3. other players in the same game (new feature: computer players) | `{"count":2}` | `{"computerPlayers":2}`; within seconds the leaderboard shows names starting with `Bot_` |
+| 5 | `move` | 1. steer the cell | `{"direction":"right"}` (use `"left"` when the cell is in the right half of the world) | `{"direction":"right"}`; 2 s later `get_status` shows a larger `position.x` (smaller with left) |
+| 6 | `move` | 1. stop | `{"direction":"stop"}` | `{"direction":"stop"}`; the cell stops |
+| 7 | `get_status` | 2. eat food to grow, leaderboard | `{}` (about 10 s later) | `mass` is larger than when joining, and `leaderboard` is sorted by size |
+| 8 | `split` | 4. split | `{}` | `{}`; `get_status` then shows `cells` 2 when the mass is 20 or more; below 20 nothing splits (the original rule), so eat for a while first |
+| 9 | `feed` | 4. feed | `{}` | `{}`; a cell with mass 30 or more shoots out a little mass and loses 20. Smaller cells do not feed; that is the original game's rule |
+
+
 ## Problems found in the runtime and fixed (patch `0012`)
 
 - In the runtime Enter only fires keydown, not keypress: the original handled Enter on keypress, so Enter in the name box did not start the game and chat did not send. Now keydown.
@@ -154,3 +171,4 @@ The tests in `e2e/` run in the real runtime. Each test starts with an empty data
 | Settings | a checked box is still checked after a reload |
 | Agent actions | join_game, set_computer_players, move, get_status |
 | Agent error | moving before joining returns not_playing |
+| Action table | calls the steps of "How to test each action" in order; every result is the one the table gives |
