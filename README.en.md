@@ -1,0 +1,155 @@
+# Agar.io Clone for Dopame OS
+
+[中文](README.md) | English
+
+> Status: migration done, waiting for the organizers' review (2026-12-04). Packaged with acdev 1.2.3 (`acdev check`, `acdev build`); the end-to-end tests pass in the real runtime, twice in a row (see "End-to-end tests").
+
+A multiplayer "eat the balls" game: steer your cell with the mouse, eat food and smaller players to grow. This repository brings it to Dopame OS as a Dopame app with a backend: the game server is the app's backend, and every window is a player.
+
+## Original project
+
+- Source: https://github.com/owenashurst/agar.io-clone
+- Version: commit `cb8c121` (2025-04-30; the project has no release tags), as a git submodule in `upstream/`
+- License: MIT (see `LICENSE`, kept as is)
+
+## Repository layout
+
+```
+upstream/                    the original project, git submodule pinned to cb8c121
+patches/                     changes to the original, one patch per change
+scripts/build.mjs            builds the files below from upstream/ + patches/
+index.html, public/          generated pages (the original src/client; app.js bundled by webpack)
+icon.png                     app icon (drawn for this app)
+src/vendor/agar-server.mjs   generated game server (the original src/server and its npm dependencies in one ES module)
+src/server.js                backend entry, loads the server above
+acde.config.jsonc            app config: entry, backend, agent actions
+e2e/                         end-to-end tests (acdev test)
+```
+
+The generated files are committed, so `acdev build` needs no network and no npm install. To rebuild from the original:
+
+```sh
+git submodule update --init
+bun scripts/build.mjs
+acdev check
+acdev build
+```
+
+## What changed and why
+
+| Patch | Change | Why |
+| --- | --- | --- |
+| `0001` | Drop sqlite3: chat and failed admin logins go to the backend log instead | sqlite3 is a native module Bun cannot load; the original only writes to it and never reads back |
+| `0002` | The server checks every message's shape, stops sending to closed sockets, and stops pushing to spectators who left | A malformed message threw an exception; all windows of an app share one backend, so a crash drops every window |
+| `0003` | Drop jQuery from a CDN and use plain DOM events; inputs, buttons, canvas, leaderboard and chat have names and roles; the "Play" button is no longer wrapped in `<a>` | The app must not depend on the internet; the system agent works by element names and roles |
+| `0004` | Settings checkboxes really work (the original wired them to an object that does not exist), settings and the last name are kept in localStorage; "Rounded food" really changes the food shape; chat commands (`-dark`, `-border`, …) update the checkboxes too | The original settings did nothing and were not saved |
+| `0005` | The server serves page files only when `AGAR_CLIENT_DIR` is set | The Dopame runtime serves pages from the app package; there is no `src/client` next to the bundled server |
+| `0006` | The heartbeat is also sent by a one-second timer, not only on animation frames | Animation frames stop when a window is covered or in the background, and the server kicked the player after 5 s, so two windows could not stay in the same game |
+| `0007` | New features (see "New features") | |
+| `0008` | Heartbeat timeout raised from 5 s to 65 s | Timers in hidden or minimized windows can run as rarely as once a minute; dead connections are still found by Socket.IO itself |
+| `0009` | New look: start page, leaderboard, chat box, direction buttons; outside the world is darkened and the edge is drawn | The original page was a white card with a green button, and you could not see the wall |
+| `0010` | New feature: eating effects (crumbs, +N, a small bounce, a soft sound) and shaded 3D-looking balls | Make eating feel like eating |
+| `0011` | Balls stay round at the wall; no empty rows in the leaderboard | In the original two thirds of a ball could cross the edge, so it looked like half a ball |
+| `0012` | Enter handled on keydown; the computer player count applies while typing; **Open another window** on the start page | See "Problems found in the runtime and fixed" |
+| `0013` | New feature: 6 actions the system agent can call | See "System agent" |
+
+## Services
+
+- Bundled: none. The backend is the original Express + Socket.IO game server, run by Bun on Dopame OS.
+- Installed on site: none.
+- Communication: the server listens on `PORT` (the Dopame runtime turns it into the app's private AF_UNIX socket) with `IP` set to `127.0.0.1`; pages connect same-origin with Socket.IO (`/socket.io/`).
+- The backend `lifetime` is `app`: all windows of the app share one game server and play in the same world.
+- Data: the game keeps no data; settings and the name are in the page's localStorage.
+
+## Core functions: how to verify
+
+1. Enter a name, join the map and steer with the mouse: type a name in **Player name** (letters, digits or underscore) and click **Play** → you are on the map and the cell follows the mouse.
+2. Eat food to grow; the leaderboard updates live: move over the colored dots → the cell grows; the **Leaderboard** at the top right is sorted by size and updates.
+3. Two windows in the same game see each other, and the bigger eats the smaller: open another app window, use another name and click **Play** → both windows show both players; grow one and touch the smaller one → the smaller one is eaten, sees "You died!" and is back at the start menu.
+4. Split and feed: press **Space** in the game → the cell splits in two; press **W** → it ejects a little mass.
+5. In-game chat: type in **Chat message** at the bottom left and press Enter → the message shows up in the other window's chat.
+
+## New features
+
+1. **Computer players**: set 0–8 under **Computer players** on the start menu (or type `-bots 3` in the chat) and that many computer players join the world. They go for the nearest food, run from players that can eat them and chase smaller ones; they are on the leaderboard and come back a few seconds after being eaten. One person alone can now eat and be eaten. The number is saved.
+   - Verify: set `4` and click **Play** → within seconds the leaderboard shows 4 names like Bot_Ada and Bot_Ben.
+2. **Score**: after dying, the start menu shows this game's top mass and time alive, plus your best ever (kept on this device).
+   - Verify: play until eaten → the start menu shows "Last game: mass …, … alive. Best: mass …".
+3. **Minimap**: the bottom right shows the whole world, your position and the players you can see; **Show minimap** in the settings turns it off (saved).
+   - Verify: join a game → a minimap appears at the bottom right; the white circle is you and moves with you.
+4. **Play without a mouse**: buttons at the bottom: **Move up / Move left / Stop / Move right / Move down / Split / Feed**; arrow keys work too (already in the original). Moving the mouse hands control back to the mouse.
+   - Verify: click **Move down** → the cell keeps going down; click **Stop** → it stops.
+5. **Eating you can feel**: eating food pulls crumbs into the ball, shows `+1` above it, gives a small bounce and a soft sound; eating a player makes a bigger burst and `+mass`. Balls, food and viruses are drawn as shiny 3D-looking balls. Outside the world is dark, the edge has a blue line, and a ball at the wall stays round (the original cut it in half). Only visual, the game rules are unchanged; reduced when the system asks for less motion.
+   - Verify: join, eat one food → crumbs and `+1`; go to the edge of the world → the ball is round and outside is dark.
+
+## System agent
+
+- Operable: the start menu inputs and buttons, chat input, settings checkboxes and computer player count all have names; moving, splitting and feeding have named buttons, so no pixel-coordinate mouse moves are needed; the leaderboard is `role="status"` and the chat history `role="log"`; your mass, cell count and position are written as text every second (a hidden `role="status"` named `playerStatus`).
+- Callable: see "Callable (actions)" below.
+
+## Differences from the original
+
+- No SQLite log; chat and failed logins are in the backend log.
+- The page no longer loads jQuery from a CDN.
+- Settings are saved; the original settings checkboxes did nothing.
+
+## Known issues
+
+- The organizers ask for acdev 1.2.3, which is what this app uses. acdev 2.0.7 fails on Windows when packaging an app with a backend (a path error the organizers confirmed); 1.2.3 is not affected.
+
+## AI tools
+
+- Kiro (Claude): read the code, wrote the patches, build script, tests and this README; a person checked and tested.
+
+## Callable (actions)
+
+`acde.config.jsonc` declares 6 actions, answered by the page through `acde:actions` (patch `0013`). They press the same buttons a player uses, so the game rules do not change.
+
+| action | Does | Read only |
+|---|---|---|
+| `get_status` | Whether you are playing, mass, cell count, position, leaderboard, computer players | yes |
+| `join_game` | Join the game with a name | |
+| `move` | Keep moving up/down/left/right, or stop | |
+| `split` | Split (same as Space) | |
+| `feed` | Eject a little mass (same as W) | |
+| `set_computer_players` | Set 0–8 computer players | |
+
+Verify:
+
+```sh
+acdev action agar-io-clone join_game '{"name":"Agent"}'
+acdev action agar-io-clone move '{"direction":"right"}'
+acdev action agar-io-clone get_status
+```
+
+Moving before joining returns the error `not_playing`, with a hint to call `join_game` first.
+
+## Problems found in the runtime and fixed (patch `0012`)
+
+- In the runtime Enter only fires keydown, not keypress: the original handled Enter on keypress, so Enter in the name box did not start the game and chat did not send. Now keydown.
+- The test tool fills number inputs with an input event only: the computer player count now applies on input too.
+- New: **Open another window** on the start page opens a second window in the same game. A single-app test session cannot open a second window (`apps.open is not supported in this session`), so that test runs only in a desktop session.
+
+## Tool versions
+
+Following the organizers' group notice of 2026-12-03, packaged and tested with acdev **1.2.3** (stable). The SDK is in the project (`.acde-sdk/`, `file:./.acde-sdk`), so packaging needs no network.
+
+```sh
+acdev check
+acdev build
+acdev test      # end-to-end tests in the real acde runtime
+```
+
+## End-to-end tests
+
+The tests in `e2e/` run in the real runtime. Each test starts with an empty data folder, so the first start is covered too. Run twice in a row on Windows with acdev 1.2.3, all pass:
+
+| Test | Checks |
+|---|---|
+| Join the game | the name is on the leaderboard and the direction buttons appear |
+| Computer players | Bot_ names on the leaderboard |
+| Direction buttons | the position changes after a click |
+| Chat | a sent message appears in the chat history |
+| Settings | a checked box is still checked after a reload |
+| Agent actions | join_game, set_computer_players, move, get_status |
+| Agent error | moving before joining returns not_playing |
