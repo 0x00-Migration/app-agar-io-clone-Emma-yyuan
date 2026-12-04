@@ -1,0 +1,35 @@
+From: Emma-yyuan <yyuantim@163.com>
+Subject: [PATCH] Dopame: small windows keep the chat and fit the panels without overlap
+
+---
+diff --git a/src/client/css/main.css b/src/client/css/main.css
+index 91c3427..28d26e0 100644
+--- a/src/client/css/main.css
++++ b/src/client/css/main.css
+@@ -604,3 +604,25 @@ html, body { background: #0f1424; }
+ }
+ #newWindowButton:hover { border-color: #2f7cf6; color: #2f7cf6; }
+ #newWindowButton[hidden] { display: none; }
++
++/* Dopame OS: small windows. The movement buttons already have Split and Feed, so the
++   original phone buttons (two images) stay hidden; the chat stays visible at every
++   width (the original hid it below 1224 px); the panels shrink so they do not overlap. */
++#mobile { display: none !important; }
++@media only screen and (max-width: 1224px) {
++    #chatbox { display: block; }
++}
++@media (max-width: 900px), (max-height: 640px) {
++    .chatbox { width: 190px; height: 140px; left: 10px; bottom: 10px; }
++    .chatbox .chat-list { height: 104px; }
++    .chatbox .chat-input { height: 36px; }
++    .minimap { width: 110px; height: 110px; right: 10px; bottom: 10px; }
++    .move-controls {
++        grid-template-columns: repeat(3, 32px) 50px 50px;
++        grid-template-rows: repeat(3, 26px);
++        gap: 3px;
++        padding: 6px;
++        bottom: 10px;
++    }
++    .move-controls button { font-size: 12px; }
++}
+\ No newline at end of file

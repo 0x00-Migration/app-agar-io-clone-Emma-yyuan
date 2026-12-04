@@ -73,10 +73,14 @@ test('the agent joins, adds computer players, moves and reads the status', async
 
   await new Promise((r) => setTimeout(r, 1200))
   const start: any = await acde.action('agar-io-clone', 'get_status', {})
-  expect((await acde.action('agar-io-clone', 'move', { direction: 'right' }) as any).ok).toBe(true)
+  // Move away from the nearer side wall (the world is 5000 wide), so a cell that
+  // spawned against the wall still has room to move.
+  const right = start.output.position.x < 2500
+  expect((await acde.action('agar-io-clone', 'move', { direction: right ? 'right' : 'left' }) as any).ok).toBe(true)
   await new Promise((r) => setTimeout(r, 2000))
   const moved: any = await acde.action('agar-io-clone', 'get_status', {})
-  expect(moved.output.position.x).toBeGreaterThan(start.output.position.x)
+  if (right) expect(moved.output.position.x).toBeGreaterThan(start.output.position.x)
+  else expect(moved.output.position.x).toBeLessThan(start.output.position.x)
   expect((await acde.action('agar-io-clone', 'move', { direction: 'stop' }) as any).ok).toBe(true)
 })
 

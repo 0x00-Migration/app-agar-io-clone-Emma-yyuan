@@ -52,6 +52,7 @@ acdev build
 | `0011` | Balls stay round at the wall; no empty rows in the leaderboard | In the original two thirds of a ball could cross the edge, so it looked like half a ball |
 | `0012` | Enter handled on keydown; the computer player count applies while typing; **Open another window** on the start page | See "Problems found in the runtime and fixed" |
 | `0013` | New feature: 6 actions the system agent can call | See "System agent" |
+| `0014` | Small windows: the chat always shows; minimap, direction pad and chat shrink and do not overlap; the original phone buttons (two images) are hidden | The original hid the chat below 1224 px, so core function 5 was gone; the direction pad already has Split and Feed |
 
 ## Services
 
