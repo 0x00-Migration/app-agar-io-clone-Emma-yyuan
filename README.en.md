@@ -2,7 +2,7 @@
 
 [中文](README.md) | English
 
-> Status: migration done, waiting for the organizers' review (2026-12-04). Packaged with acdev 1.2.3 (`acdev check`, `acdev build`); the end-to-end tests pass in the real runtime, twice in a row (see "End-to-end tests").
+> Status: migration done, waiting for the organizers' review (2026-12-04). Packaged with acdev 1.2.3 (`acdev check`, `acdev build`); the end-to-end tests pass in the real runtime, twice in a row (see "End-to-end tests"). It was also installed and opened in a Dopame OS VM on the organizers' 12/03 stable image (`dopameos-20261203T125313Z`); the interface and backend work.
 
 A multiplayer "eat the balls" game: steer your cell with the mouse, eat food and smaller players to grow. This repository brings it to Dopame OS as a Dopame app with a backend: the game server is the app's backend, and every window is a player.
 
