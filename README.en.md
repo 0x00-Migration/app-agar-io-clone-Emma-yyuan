@@ -106,14 +106,16 @@ acdev build
 
 `acde.config.jsonc` declares 6 actions, answered by the page through `acde:actions` (patch `0013`). They press the same buttons a player uses, so the game rules do not change.
 
-| action | Does | Read only |
-|---|---|---|
-| `get_status` | Whether you are playing, mass, cell count, position, leaderboard, computer players | yes |
-| `join_game` | Join the game with a name | |
-| `move` | Keep moving up/down/left/right, or stop | |
-| `split` | Split (same as Space) | |
-| `feed` | Eject a little mass (same as W) | |
-| `set_computer_players` | Set 0–8 computer players | |
+| action | Does | Read only | Changes or deletes data |
+|---|---|---|---|
+| `get_status` | Whether you are playing, mass, cell count, position, leaderboard, computer players | yes | No |
+| `join_game` | Join the game with a name (returns an error if already playing, nothing is replaced) | no | No |
+| `move` | Keep moving up/down/left/right, or stop (player input only, nothing saved changes) | no | No |
+| `split` | Split (same as Space; affects only the current round) | no | No |
+| `feed` | Eject a little mass (same as W; affects only the current round) | no | No |
+| `set_computer_players` | Set 0–8 computer players | no | Yes: overwrites the saved computer-player count, and removes existing computer players when the count is lowered |
+
+Actions marked "Yes" carry `"destructive": true` in `acde.config.jsonc`; when the agent calls one, Dopame stops at a system confirm dialog first (FAQ Q22). The others run directly.
 
 Verify:
 

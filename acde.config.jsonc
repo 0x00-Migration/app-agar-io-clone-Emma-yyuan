@@ -60,7 +60,9 @@
         "properties": { "count": { "type": "integer", "minimum": 0, "maximum": 8 } },
         "required": ["count"],
         "additionalProperties": false
-      }
+      },
+      // Overwrites the saved computer-player setting and removes existing bots when the count drops.
+      "annotations": { "destructive": true }
     }
   ],
   "optional": [],
