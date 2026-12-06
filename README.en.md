@@ -12,6 +12,16 @@ A multiplayer "eat the balls" game: steer your cell with the mouse, eat food and
 - Version: commit `cb8c121` (2025-04-30; the project has no release tags), as a git submodule in `upstream/`
 - License: MIT (see `LICENSE`, kept as is)
 
+## Install
+
+```sh
+git clone https://github.com/0x00-Migration/app-agar-io-clone-Emma-yyuan.git
+cd app-agar-io-clone-Emma-yyuan
+acdev install        # builds and installs it into Dopame OS, no network needed
+```
+
+Once installed it works: no extra dependencies, configuration or commands.
+
 ## Repository layout
 
 ```
@@ -85,8 +95,20 @@ acdev build
 
 ## System agent
 
-- Operable: the start menu inputs and buttons, chat input, settings checkboxes and computer player count all have names; moving, splitting and feeding have named buttons, so no pixel-coordinate mouse moves are needed; the leaderboard is `role="status"` and the chat history `role="log"`; your mass, cell count and position are written as text every second (a hidden `role="status"` named `playerStatus`).
-- Callable: see "Callable (actions)" below.
+### The system agent can operate the UI
+
+The agent works through the roles and names in the page's semantic tree, never by pixel position:
+
+- Start page: **Player name** is a text box; **Computer players** is a number box (`spinbutton`); **Play** is a button (no longer wrapped in an `<a>`); **Settings** is a button whose checkboxes all have names, such as **Show mass**; **Open another window** is a button.
+- In the game: **Movement** is a `group` of buttons: **Move up / Move left / Stop / Move right / Move down / Split / Feed**; **Chat message** is the chat input and **Chat messages** the chat history (`role="log"`).
+- The **Leaderboard** is a `role="status"`.
+- Your mass, cell count and position are written as text every second (a hidden `role="status"` named `playerStatus`).
+
+The end-to-end tests (`e2e/`) use these same roles and names.
+
+### Callable by the system agent
+
+See "Callable (actions)" below.
 
 ## Differences from the original
 

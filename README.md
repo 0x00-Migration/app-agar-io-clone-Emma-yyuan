@@ -12,6 +12,16 @@
 - 版本：提交 `cb8c121`（2025-04-30，原项目没有发布标签），以 git 子模块放在 `upstream/`
 - 许可证：MIT（见 `LICENSE`，原样保留）
 
+## 怎么装
+
+```sh
+git clone https://github.com/0x00-Migration/app-agar-io-clone-Emma-yyuan.git
+cd app-agar-io-clone-Emma-yyuan
+acdev install        # 打包并装进 Dopame OS，不用联网
+```
+
+装好就能用，不用补依赖、改配置或敲命令。
+
 ## 仓库结构
 
 ```
@@ -86,8 +96,20 @@ acdev build
 
 ## 总管
 
-- 总管能操作：开始菜单的输入框和按钮、聊天输入框、设置复选框、电脑玩家数量都有名字；移动、分裂、喷射都有带名字的按钮，不用按像素坐标操作鼠标；排行榜是 `role="status"`、聊天记录是 `role="log"`；自己的质量、细胞数和位置每秒写成文字（隐藏的 `role="status"`，名字是 `playerStatus`）。
-- 总管能调用：见下面「总管能调用（actions）」。
+### 总管能操作
+
+总管按页面语义树里的角色和名字操作界面，不用按像素坐标操作鼠标（页面是英文界面，名字如下）：
+
+- 开始页：**Player name** 是文本框；**Computer players** 是数字框（`spinbutton`）；**Play** 是按钮（不再包在 `<a>` 里）；**Settings** 是按钮，里面的复选框都有名字，如 **Show mass**；**Open another window** 是按钮。
+- 游戏中：**Movement** 是一组按钮（`group`），里面有 **Move up / Move left / Stop / Move right / Move down / Split / Feed**；**Chat message** 是聊天输入框，**Chat messages** 是聊天记录（`role="log"`）。
+- 排行榜 **Leaderboard** 是 `role="status"`。
+- 自己的质量、细胞数和位置每秒写成文字（隐藏的 `role="status"`，名字是 `playerStatus`）。
+
+端到端测试（`e2e/`）用的就是这些角色和名字。
+
+### 总管能调用
+
+见下面「总管能调用（actions）」。
 
 ## 和原项目的不同
 
