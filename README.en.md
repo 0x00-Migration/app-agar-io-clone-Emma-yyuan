@@ -119,6 +119,8 @@ See "Callable (actions)" below.
 ## Known issues
 
 - The organizers ask for acdev 1.2.3, which is what this app uses. acdev 2.0.7 fails on Windows when packaging an app with a backend (a path error the organizers confirmed); 1.2.3 is not affected.
+- Data: closing and reopening the app keeps the settings, the nickname, the computer player count and the best result (they live in the page's localStorage). Verified in a Dopame VM (image `dopameos-20261205`: the data was there after quitting the app and after restarting the session).
+- **A second window does not open in the VM**: the **Open another window** button on the start page and core function 3 (two windows in one game) need a second window. The single-app session of `acdev test` cannot open one (so the two-window game test runs only in a desktop session); in a VM on the `dopameos-20261205` image, even this app, which declares the `open` capability (`capabilities.open` in the config), gets no second window from `open`, because the platform closes the only window and opens it again (a platform issue, not the app's). So two real windows in one game were not checked, and not with a second client of the same game server either; the game, the computer players and the chat were checked in a single window.
 
 ## AI tools
 
