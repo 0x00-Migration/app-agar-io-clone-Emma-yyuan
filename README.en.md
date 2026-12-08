@@ -2,9 +2,17 @@
 
 [中文](README.md) | English
 
-> Status: migration done, waiting for the organizers' review (2026-12-04). Packaged with acdev 1.2.3 (`acdev check`, `acdev build`); the end-to-end tests pass in the real runtime, twice in a row (see "End-to-end tests"). It was also installed and opened in a Dopame OS VM on the organizers' 12/03 stable image (`dopameos-20261203T125313Z`); the interface and backend work.
+> Status: migration done, waiting for the organizers' review (2026-12-09, commit `edbfdea`). Packaged with acdev 1.2.3-ces.7 (the CES build the organizers' CI has used since 12/08; `acdev check`, `acdev build`); the 8 end-to-end tests (2 files) pass twice in a row in the real runtime (see "End-to-end tests"). The app was also installed and opened in a Dopame OS VM on the organizers' stable image (`dopameos-20261205`); the interface and the backend both work.
 
 A multiplayer "eat the balls" game: steer your cell with the mouse, eat food and smaller players to grow. This repository brings it to Dopame OS as a Dopame app with a backend: the game server is the app's backend, and every window is a player.
+
+## Screenshots
+
+Taken with acdev's local runtime (`app.screenshot`). In the movement pad the left and right arrows show as boxes in this computer's test font; on Dopame OS they are ◀ ▶.
+
+| Start page | In a game (leaderboard, minimap, movement pad, chat) | 800x600 window |
+| --- | --- | --- |
+| ![Start page](docs/start.png) | ![In a game](docs/game.png) | ![Small window](docs/small-window.png) |
 
 ## Original project
 
@@ -124,7 +132,18 @@ See "Callable (actions)" below.
 
 ## AI tools
 
-- Kiro (Claude): read the code, wrote the patches, build script, tests and this README; a person checked and tested.
+An AI coding assistant, Kiro (Claude), was used during development. A person checked every step.
+
+| Task | What the AI did | What the person did |
+| --- | --- | --- |
+| Read the original | Read the express + socket.io server and client, found what cannot run as is (sqlite3, CDN jQuery, Enter via keypress) | Decided which features must stay (core functions 1-5) |
+| Patches and build script | Wrote the 14 patches in `patches/` and `scripts/build.mjs` | Read the patches and decided whether to keep them |
+| New features | Wrote computer players, results, minimap, movement buttons, eating effects | Chose which to build and judged how it looks |
+| Agent actions | Wrote the 6 actions in `acde.config.jsonc` and the "how to test each action" table | Confirmed which actions are marked destructive |
+| Tests | Wrote the end-to-end tests in `e2e/` and ran them twice | Read the results and opened the app in the VM to compare |
+| README | Wrote this README and the Chinese one | Checked that the text matches the behaviour |
+
+The AI is not called at run time: the app uses no AI service and no network.
 
 ## Callable (actions)
 
@@ -176,7 +195,7 @@ Call them in this order on an app that was just opened and is still on the start
 
 ## Tool versions
 
-Following the organizers' group notice of 2026-12-03, packaged and tested with acdev **1.2.3** (stable). The SDK is in the project (`.acde-sdk/`, `file:./.acde-sdk`), so packaging needs no network.
+Following the organizers' group notice of 2026-12-03, acdev 1.2.3; since the organizers changed CI on 12/08 (PR #1) this repository is packaged and tested with the CES build **1.2.3-ces.7**. The SDK is in the project (`.acde-sdk/`, `file:./.acde-sdk`), so packaging needs no network.
 
 ```sh
 acdev check
@@ -186,7 +205,7 @@ acdev test      # end-to-end tests in the real acde runtime
 
 ## End-to-end tests
 
-The tests in `e2e/` run in the real runtime. Each test starts with an empty data folder, so the first start is covered too. Run twice in a row on Windows with acdev 1.2.3, all pass:
+The tests in `e2e/` run in the real runtime. Each test starts with an empty data folder, so the first start is covered too. Run twice in a row on Windows with acdev 1.2.3-ces.7, all 8 pass:
 
 | Test | Checks |
 |---|---|
